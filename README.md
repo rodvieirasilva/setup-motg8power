@@ -9,7 +9,7 @@ Turning a rooted **Motorola Moto G8 Power** into a home lab server.
 | Storage | 49 GB on `/data`, 38 GB free |
 | Network | `192.168.15.188` (Wi-Fi) |
 | adb | `192.168.15.188:5555` (fixed port) |
-| SSH | `ssh -p 8022 u0_a278@192.168.15.188` (starts at boot) |
+| SSH | `ssh -p 8022 rvs@192.168.15.188` (starts at boot) |
 
 Details are in [docs/device-info.md](docs/device-info.md), regenerated from the phone with `mise run info`.
 
@@ -65,10 +65,12 @@ boot by a Magisk script instead.
 **SSH:** enabled on port **8022**:
 
 ```bash
-ssh -p 8022 u0_a278@192.168.15.188   # Termux user, key or password
-su                                  # inside the session: root (Magisk allows Termux)
+ssh -p 8022 rvs@192.168.15.188     # any login name works; password or key
+su                                # inside the session: root (Magisk allows Termux)
 ```
 
+- The login name is cosmetic - every login lands in the Termux user session
+  (`u0_a278`); `su` gives root without a prompt
 - `mise run ssh` sets it up (authorized keys, sshd config, boot script)
 - sshd starts at boot from `/data/adb/service.d/98-sshd.sh`
 - Termux is exempted from battery optimization so sshd keeps running
