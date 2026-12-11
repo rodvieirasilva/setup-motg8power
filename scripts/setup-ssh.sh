@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 # Enable SSH on the phone:
-#   - key auth for the given public keys, password auth for the Termux user
-#   - sshd config that works on Android (StrictModes no)
-#   - start sshd at boot from Magisk service.d
-#   - exempt Termux from battery optimization (doze)
+#   - root sshd on port 22, running from /data/adb - works before unlock
+#   - Termux sshd on port 8022 for the Termux user - starts after unlock
+#     (key auth + password auth; `su` inside gives root)
 #
-# The SSH user is the Termux app user; `su` inside the session gives root.
 # If MOTOG8POWER_SSH_PASSWORD is set in .env, the Termux password is reset to it.
 #
 # Usage: ./scripts/setup-ssh.sh [PUBKEY_FILE...]
 # Default key: ~/.ssh/id_ed25519.pub
 #
-# Requires root on the phone (Magisk).
+# Requires root on the phone (Magisk) and the phone unlocked once.
 
 source "$(dirname "$0")/lib.sh"
 
 connect
 
 SSH_PORT="${MOTOG8POWER_SSH_PORT:-8022}"
+ROOT_SSH_PORT="${MOTOG8POWER_ROOT_SSH_PORT:-22}"
 TERMUX_HOME=/data/data/com.termux/files/home
 TERMUX_PREFIX=/data/data/com.termux/files/usr
 SSHD_CONFIG_D="$TERMUX_PREFIX/etc/ssh/sshd_config.d"
+ADB_SSHD=/data/adb/sshd
 TERMUX_USER="$(adb_root "stat -c %U $TERMUX_HOME" | tr -d '\r')"
-[[ -n "$TERMUX_USER" ]] || die "could not detect the Termux user"
+[[ -n "$TERMUX_USER" ]] || die "could not detect the Termux user (is the phone unlocked?)"
 
 PUBKEYS=("$@")
 if [[ ${#PUBKEYS[@]} -eq 0 ]]; then
@@ -37,13 +37,72 @@ adb_root "test -x $TERMUX_PREFIX/bin/sshd" || die "sshd is not installed in Term
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# --- authorized_keys -------------------------------------------------------
-: > "$TMP/authorized_keys"
+KEYS_TMP="$TMP/authorized_keys"
+: > "$KEYS_TMP"
 for key in "${PUBKEYS[@]}"; do
-  cat "$key" >> "$TMP/authorized_keys"
-  printf '\n' >> "$TMP/authorized_keys"
+  cat "$key" >> "$KEYS_TMP"
+  printf '\n' >> "$KEYS_TMP"
 done
-adb push "$TMP/authorized_keys" /data/local/tmp/authorized_keys >/dev/null
+adb_dev push "$KEYS_TMP" /data/local/tmp/authorized_keys >/dev/null
+
+# ===========================================================================
+# Root sshd on port 22, running from /data/adb (available before unlock)
+# ===========================================================================
+adb_root "mkdir -p $ADB_SSHD/bin $ADB_SSHD/lib $ADB_SSHD/etc
+  cp $TERMUX_PREFIX/bin/sshd $ADB_SSHD/bin/sshd
+  chmod 755 $ADB_SSHD/bin/sshd
+  for lib in libcrypto.so.3 libssl.so.3 libldns.so; do
+    if [ ! -f $ADB_SSHD/lib/\$lib ]; then cp $TERMUX_PREFIX/lib/\$lib $ADB_SSHD/lib/; fi
+  done
+  chmod 644 $ADB_SSHD/lib/*
+  if [ ! -f $ADB_SSHD/etc/ssh_host_ed25519_key ]; then
+    $TERMUX_PREFIX/bin/ssh-keygen -t ed25519 -f $ADB_SSHD/etc/ssh_host_ed25519_key -N \"\" -q
+  fi
+  cp /data/local/tmp/authorized_keys $ADB_SSHD/authorized_keys
+  chmod 600 $ADB_SSHD/authorized_keys"
+log "root sshd files installed in $ADB_SSHD"
+
+cat > "$TMP/sshd_config" <<EOF
+# Root sshd running from /data/adb - available before unlock
+# Installed by setup-motg8power
+Port $ROOT_SSH_PORT
+HostKey $ADB_SSHD/etc/ssh_host_ed25519_key
+AuthorizedKeysFile $ADB_SSHD/authorized_keys
+PermitRootLogin yes
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+StrictModes no
+PidFile $ADB_SSHD/sshd.pid
+EOF
+adb_dev push "$TMP/sshd_config" /data/local/tmp/sshd_config >/dev/null
+adb_root "cp /data/local/tmp/sshd_config $ADB_SSHD/etc/sshd_config
+  chmod 600 $ADB_SSHD/etc/sshd_config
+  rm /data/local/tmp/sshd_config"
+
+cat > "$TMP/97-root-sshd.sh" <<EOF
+#!/system/bin/sh
+# Root sshd from /data/adb - works before unlock (installed by setup-motg8power)
+sleep 5
+export LD_LIBRARY_PATH=$ADB_SSHD/lib
+$ADB_SSHD/bin/sshd -f $ADB_SSHD/etc/sshd_config -E $ADB_SSHD/sshd.log
+EOF
+adb_dev push "$TMP/97-root-sshd.sh" /data/local/tmp/97-root-sshd.sh >/dev/null
+adb_root "cp /data/local/tmp/97-root-sshd.sh /data/adb/service.d/97-root-sshd.sh
+  chmod 755 /data/adb/service.d/97-root-sshd.sh
+  rm /data/local/tmp/97-root-sshd.sh"
+
+adb_root "if [ -f $ADB_SSHD/sshd.pid ]; then kill \$(cat $ADB_SSHD/sshd.pid) 2>/dev/null; fi
+  export LD_LIBRARY_PATH=$ADB_SSHD/lib
+  $ADB_SSHD/bin/sshd -f $ADB_SSHD/etc/sshd_config -E $ADB_SSHD/sshd.log"
+sleep 1
+ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -i "${PUBKEYS[0]%.pub}" -p "$ROOT_SSH_PORT" root@"$MOTOG8POWER_IP" true \
+  || die "root ssh login failed on port $ROOT_SSH_PORT"
+log "root sshd is running on port $ROOT_SSH_PORT (key-only, works before unlock)"
+
+# ===========================================================================
+# Termux sshd on 8022 (after unlock)
+# ===========================================================================
 adb_root "mkdir -p $TERMUX_HOME/.ssh
   cat /data/local/tmp/authorized_keys >> $TERMUX_HOME/.ssh/authorized_keys
   sort -u -o $TERMUX_HOME/.ssh/authorized_keys $TERMUX_HOME/.ssh/authorized_keys
@@ -51,9 +110,8 @@ adb_root "mkdir -p $TERMUX_HOME/.ssh
   chmod 700 $TERMUX_HOME/.ssh
   chmod 600 $TERMUX_HOME/.ssh/authorized_keys
   rm /data/local/tmp/authorized_keys"
-log "authorized_keys updated"
+log "Termux authorized_keys updated"
 
-# --- sshd environment script ----------------------------------------------
 cat > "$TMP/start-sshd.sh" <<EOF
 #!/data/data/com.termux/files/usr/bin/sh
 # Start the Termux sshd with a proper Termux environment.
@@ -68,7 +126,7 @@ export TMPDIR="\$PREFIX/tmp"
 mkdir -p "\$TMPDIR"
 exec sshd "\$@"
 EOF
-adb push "$TMP/start-sshd.sh" /data/local/tmp/start-sshd.sh >/dev/null
+adb_dev push "$TMP/start-sshd.sh" /data/local/tmp/start-sshd.sh >/dev/null
 adb_root "mkdir -p $TERMUX_HOME/.termux
   cat /data/local/tmp/start-sshd.sh > $TERMUX_HOME/.termux/start-sshd.sh
   chown $TERMUX_USER:$TERMUX_USER $TERMUX_HOME/.termux/start-sshd.sh
@@ -76,7 +134,6 @@ adb_root "mkdir -p $TERMUX_HOME/.termux
   rm /data/local/tmp/start-sshd.sh"
 log "installed $TERMUX_HOME/.termux/start-sshd.sh"
 
-# --- sshd config drop-in ---------------------------------------------------
 cat > "$TMP/10-android.conf" <<EOF
 # Android: /data and /data/data are group-writable, so sshd strict mode
 # would always reject authorized_keys (installed by setup-motg8power)
@@ -84,7 +141,7 @@ StrictModes no
 PasswordAuthentication yes
 Port $SSH_PORT
 EOF
-adb push "$TMP/10-android.conf" /data/local/tmp/10-android.conf >/dev/null
+adb_dev push "$TMP/10-android.conf" /data/local/tmp/10-android.conf >/dev/null
 adb_root "mkdir -p $SSHD_CONFIG_D
   cat /data/local/tmp/10-android.conf > $SSHD_CONFIG_D/10-android.conf
   chown $TERMUX_USER:$TERMUX_USER $SSHD_CONFIG_D/10-android.conf
@@ -92,19 +149,17 @@ adb_root "mkdir -p $SSHD_CONFIG_D
   rm /data/local/tmp/10-android.conf"
 log "installed $SSHD_CONFIG_D/10-android.conf (port $SSH_PORT)"
 
-# --- start now -------------------------------------------------------------
 adb_root "pkill -x sshd" || true
 sleep 1
 adb_dev shell "su $TERMUX_USER $TERMUX_HOME/.termux/start-sshd.sh" || true
 sleep 2
-adb_dev shell "pgrep -x sshd" >/dev/null || die "sshd did not start"
+adb_dev shell "pgrep -x sshd" >/dev/null || die "Termux sshd did not start"
 
 SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -i "${PUBKEYS[0]%.pub}" -p "$SSH_PORT")
 ssh "${SSH_OPTS[@]}" "$TERMUX_USER@$MOTOG8POWER_IP" 'echo ssh-ok' >/dev/null \
-  || die "cannot log in over ssh - check $TERMUX_PREFIX/var/log/sshd.log"
-log "sshd is running and key login works"
+  || die "cannot log in over ssh on port $SSH_PORT"
+log "Termux sshd is running on port $SSH_PORT"
 
-# --- password ---------------------------------------------------------------
 if [[ -n "${MOTOG8POWER_SSH_PASSWORD:-}" ]]; then
   printf '%s\n%s\n' "$MOTOG8POWER_SSH_PASSWORD" "$MOTOG8POWER_SSH_PASSWORD" \
     | ssh -tt "${SSH_OPTS[@]}" "$TERMUX_USER@$MOTOG8POWER_IP" passwd >/dev/null 2>&1 \
@@ -112,22 +167,23 @@ if [[ -n "${MOTOG8POWER_SSH_PASSWORD:-}" ]]; then
     || warn "could not set the Termux password"
 fi
 
-# --- battery optimization ---------------------------------------------------
 adb_dev shell "dumpsys deviceidle whitelist +com.termux" >/dev/null 2>&1 \
   && log "Termux exempted from battery optimization" \
   || warn "could not whitelist Termux from battery optimization"
 
-# --- start at boot ----------------------------------------------------------
 cat > "$TMP/98-sshd.sh" <<EOF
 #!/system/bin/sh
-# Start Termux sshd at boot (installed by setup-motg8power)
-sleep 15
+# Start Termux sshd after the user unlocks the phone (CE storage).
+# Installed by setup-motg8power
+while [ ! -d $TERMUX_HOME ]; do sleep 10; done
 /system/xbin/su $TERMUX_USER $TERMUX_HOME/.termux/start-sshd.sh > /data/local/tmp/sshd-boot.log 2>&1
 EOF
-adb push "$TMP/98-sshd.sh" /data/local/tmp/98-sshd.sh >/dev/null
+adb_dev push "$TMP/98-sshd.sh" /data/local/tmp/98-sshd.sh >/dev/null
 adb_root "cp /data/local/tmp/98-sshd.sh /data/adb/service.d/98-sshd.sh
   chmod 755 /data/adb/service.d/98-sshd.sh
   rm /data/local/tmp/98-sshd.sh"
-log "installed /data/adb/service.d/98-sshd.sh - sshd starts after every boot"
+log "installed /data/adb/service.d/98-sshd.sh - Termux sshd starts after unlock"
 
-log "SSH ready: ssh -p $SSH_PORT $TERMUX_USER@$MOTOG8POWER_IP  (then: su)"
+log "SSH ready:"
+log "  root:   ssh -p $ROOT_SSH_PORT root@$MOTOG8POWER_IP       (from boot, before unlock)"
+log "  termux: ssh -p $SSH_PORT $TERMUX_USER@$MOTOG8POWER_IP    (after unlock, then: su)"

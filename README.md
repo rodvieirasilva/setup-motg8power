@@ -9,7 +9,7 @@ Turning a rooted **Motorola Moto G8 Power** into a home lab server.
 | Storage | 49 GB on `/data`, 38 GB free |
 | Network | `192.168.15.188` (Wi-Fi) |
 | adb | `192.168.15.188:5555` (fixed port) |
-| SSH | `ssh -p 8022 rvs@192.168.15.188` (starts at boot) |
+| SSH | `ssh -p 22 root@192.168.15.188` (from boot) / `ssh -p 8022 rvs@192.168.15.188` (after unlock) |
 
 Details are in [docs/device-info.md](docs/device-info.md), regenerated from the phone with `mise run info`.
 
@@ -62,16 +62,19 @@ authorized on the phone (`/data/misc/adb/adb_keys`).
 Play Store, so the F-Droid add-on cannot match its signature). sshd is started at
 boot by a Magisk script instead.
 
-**SSH:** enabled on port **8022**:
+**SSH:** enabled on two channels:
 
 ```bash
-ssh -p 8022 rvs@192.168.15.188     # any login name works; password or key
-su                                # inside the session: root (Magisk allows Termux)
+ssh -p 22 root@192.168.15.188       # root, key-only, works from boot (before unlock)
+ssh -p 8022 rvs@192.168.15.188      # Termux user, key or password, after unlock
+su                                 # inside the 8022 session: root (Magisk allows Termux)
 ```
 
-- The login name is cosmetic - every login lands in the Termux user session
-  (`u0_a278`); `su` gives root without a prompt
-- `mise run ssh` sets it up (authorized keys, sshd config, boot script)
+- Port 22 runs a root sshd from `/data/adb` (readable before unlock) with its
+  own host keys and `authorized_keys` - the phone works headless after a reboot
+- Port 8022 is Termux's sshd; the login name is cosmetic - every login lands in
+  the Termux user session, where `su` gives root without a prompt
+- `mise run ssh` sets both up
 - sshd starts at boot from `/data/adb/service.d/98-sshd.sh`
 - Termux is exempted from battery optimization so sshd keeps running
 - Config drop-in: `$PREFIX/etc/ssh/sshd_config.d/10-android.conf`
