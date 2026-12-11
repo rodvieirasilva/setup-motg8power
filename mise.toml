@@ -21,6 +21,10 @@ run = "./scripts/fix-adb-port.sh --persist"
 description = "Check Termux boot startup and sshd status"
 run = "./scripts/termux-status.sh"
 
+[tasks.ssh]
+description = "Enable SSH on the phone (key auth, starts at boot)"
+run = "./scripts/setup-ssh.sh"
+
 [tasks.gitleaks]
-description = "Scan the repo for secrets"
-run = "gitleaks dir --no-banner ."
+description = "Scan the repo for secrets (git history, like CI)"
+run = "gitleaks git --no-banner ."

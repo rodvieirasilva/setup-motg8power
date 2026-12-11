@@ -66,7 +66,7 @@ sshd_running(){ sh_ pgrep -x sshd >/dev/null && echo yes || echo no; }
   echo "| Termux boot scripts | $(root_ test -d /data/data/com.termux/files/home/.termux/boot && echo yes || echo no) |"
   echo "| Termux sshd binary | $(root_ test -x /data/data/com.termux/files/usr/bin/sshd && echo yes || echo no) |"
   echo "| sshd running | $(sshd_running) |"
-  echo "| sshd port | $(root_ grep -h '^Port' /data/data/com.termux/files/usr/etc/ssh/sshd_config || echo '8022 (default)') |"
+  echo "| sshd port | $(root_ grep -h '^Port' /data/data/com.termux/files/usr/etc/ssh/sshd_config /data/data/com.termux/files/usr/etc/ssh/sshd_config.d/*.conf 2>/dev/null || echo '8022 (default)') |"
   echo
   echo "## Magisk boot scripts"
   echo

@@ -9,6 +9,7 @@ Turning a rooted **Motorola Moto G8 Power** into a home lab server.
 | Storage | 49 GB on `/data`, 38 GB free |
 | Network | `192.168.15.188` (Wi-Fi) |
 | adb | `192.168.15.188:5555` (fixed port) |
+| SSH | `ssh -p 8022 u0_a278@192.168.15.188` (starts at boot) |
 
 Details are in [docs/device-info.md](docs/device-info.md), regenerated from the phone with `mise run info`.
 
@@ -57,21 +58,24 @@ authorized on the phone (`/data/misc/adb/adb_keys`).
 
 ## Termux and SSH
 
-Current state of the phone:
+**Termux app autostart:** no - Termux:Boot is not installed (Termux came from the
+Play Store, so the F-Droid add-on cannot match its signature). sshd is started at
+boot by a Magisk script instead.
 
-| Question | Answer |
-| --- | --- |
-| Does Termux start at boot? | **No** - Termux:Boot is not installed and there are no `~/.termux/boot` scripts |
-| Is SSH enabled? | **Not running** - OpenSSH is installed, `sshd` is stopped |
+**SSH:** enabled on port **8022**:
 
-When sshd is started it listens on port **8022** (Termux default), with password
-authentication enabled. To start it on the phone:
-
-```sh
-# in Termux
-passwd                      # set a password first
-sshd                        # or: sv-enable sshd (termux-services)
+```bash
+ssh -p 8022 u0_a278@192.168.15.188   # Termux user, key or password
+su                                  # inside the session: root (Magisk allows Termux)
 ```
+
+- `mise run ssh` sets it up (authorized keys, sshd config, boot script)
+- sshd starts at boot from `/data/adb/service.d/98-sshd.sh`
+- Termux is exempted from battery optimization so sshd keeps running
+- Config drop-in: `$PREFIX/etc/ssh/sshd_config.d/10-android.conf`
+  (`StrictModes no` - Android's `/data` is group-writable, `PasswordAuthentication yes`, `Port 8022`)
+- The Termux password lives in `.env` (`MOTOG8POWER_SSH_PASSWORD`) and is stored
+  on the phone in `~/.termux_authinfo`
 
 Check the status from the computer with `mise run termux`.
 
@@ -84,6 +88,7 @@ Check the status from the computer with `mise run termux`.
 | `mise run adb-port` | Pin adb to port 5555 for this boot |
 | `mise run adb-port-persist` | Pin adb to port 5555 on every boot |
 | `mise run termux` | Check Termux boot startup and sshd status |
+| `mise run ssh` | Enable SSH (keys, password, starts at boot) |
 | `mise run gitleaks` | Scan the repo for secrets |
 
 ## Repo layout
