@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Templates and docs with placeholder values only"
+paths = [
+  '''\.env\.example$''',
+  '''README\.md$''',
+  '''docs/device-info\.md$''',
+]

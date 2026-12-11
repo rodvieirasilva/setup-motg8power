@@ -1,0 +1,6 @@
+# Local connection settings (IP, ports, pairing data)
+.env
+
+# Logs and generated artifacts
+*.log
+logs/

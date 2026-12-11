@@ -1,0 +1,26 @@
+[tools]
+gitleaks = "latest"
+
+[tasks.connect]
+description = "Connect to the phone over adb and print model info"
+run = "./scripts/connect.sh"
+
+[tasks.info]
+description = "Collect device details into docs/device-info.md"
+run = "./scripts/collect-info.sh"
+
+[tasks.adb-port]
+description = "Fix adb TCP port to 5555 for the current boot (root)"
+run = "./scripts/fix-adb-port.sh"
+
+[tasks.adb-port-persist]
+description = "Keep adb on port 5555 after every boot (Magisk service.d)"
+run = "./scripts/fix-adb-port.sh --persist"
+
+[tasks.termux]
+description = "Check Termux boot startup and sshd status"
+run = "./scripts/termux-status.sh"
+
+[tasks.gitleaks]
+description = "Scan the repo for secrets"
+run = "gitleaks dir --no-banner ."
