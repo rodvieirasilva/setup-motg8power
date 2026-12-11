@@ -25,6 +25,14 @@ run = "./scripts/termux-status.sh"
 description = "Enable SSH on the phone (key auth, starts at boot)"
 run = "./scripts/setup-ssh.sh"
 
+[tasks.wait]
+description = "Wait for the phone after a reboot (network, adb, root ssh)"
+run = "./scripts/wait-for-phone.sh"
+
+[tasks.reboot-test]
+description = "Reboot the phone and wait for it to come back"
+run = "./scripts/wait-for-phone.sh --reboot"
+
 [tasks.gitleaks]
 description = "Scan the repo for secrets (git history, like CI)"
 run = "gitleaks git --no-banner ."
