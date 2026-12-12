@@ -1,0 +1,7 @@
+[submodule "submodules/waxum"]
+	path = submodules/waxum
+	url = https://github.com/rodvieirasilva/waxum.git
+[submodule "submodules/telegram-mcp"]
+	path = submodules/telegram-mcp
+	url = https://github.com/rodvieirasilva/telegram-mcp.git
+	branch = allow-private-webhooks
