@@ -5,8 +5,10 @@
 server:
   port: 8085
   assets-path: /data/adb/glance/assets
-  logo-url: /assets/rj-logo.svg
-  favicon-url: /assets/rj-logo.svg
+
+branding:
+  logo-url: /assets/rj-logo.png
+  favicon-url: /assets/rj-favicon.png
 
 theme:
   background-color: 222 62 8
@@ -14,11 +16,90 @@ theme:
   positive-color: 147 50 57
   negative-color: 353 100 74
   contrast-multiplier: 1.1
+  # The palette is fixed: no theme picker in the UI.
+  disable-picker: true
 
 pages:
   - name: Home
     columns:
-      - size: small
+      - size: full
+        widgets:
+          - type: bookmarks
+            groups:
+              - title: Web services
+                links:
+                  - title: AdGuard Home
+                    url: http://dns.home.arpa
+                    icon: si:adguard
+                  - title: Caddy admin
+                    url: http://caddy.home.arpa/config/
+                    icon: si:caddy
+                  - title: Proxy (homelab main)
+                    url: http://proxy.home.arpa
+                    icon: mdi:swap-horizontal
+                  - title: waxum (WhatsApp API)
+                    url: http://waxum.home.arpa
+                    icon: si:whatsapp
+                  - title: Telegram MCP
+                    url: http://telegram.home.arpa/mcp
+                    icon: si:telegram
+              - title: Network
+                links:
+                  - title: Router (HGU)
+                    url: http://router.home.arpa
+                    icon: mdi:router-wireless
+                  - title: This server
+                    url: http://motog8power.home.arpa
+                    icon: mdi:cellphone
+
+          - type: clock
+            hour-format: 24h
+            timezones:
+              - timezone: America/Sao_Paulo
+                label: São Paulo
+
+  - name: Services
+    columns:
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Ports
+            cache: 15s
+            url: http://127.0.0.1:8089/stats
+            template: |
+              {{ range .JSON.Array "services" }}
+              <div class="color-base">{{ .String "name" }} ({{ .Int "port" }}) {{ if .Bool "up" }}<span class="color-positive">up</span>{{ else }}<span class="color-negative">down</span>{{ end }}</div>
+              {{ end }}
+
+          - type: monitor
+            cache: 1m
+            title: Services
+            sites:
+              - title: AdGuard Home
+                url: http://dns.home.arpa
+                icon: si:adguard
+                alt-status-codes: [302]
+              - title: Caddy admin
+                url: http://caddy.home.arpa/config/
+                icon: si:caddy
+              - title: waxum
+                url: http://waxum.home.arpa
+                icon: si:whatsapp
+                alt-status-codes: [303]
+              - title: Telegram MCP
+                url: http://telegram.home.arpa/mcp
+                icon: si:telegram
+                alt-status-codes: [401]
+              - title: Router
+                url: http://router.home.arpa
+                icon: mdi:router-wireless
+              - title: This server
+                url: http://motog8power.home.arpa
+                icon: mdi:cellphone
+
+  - name: Status
+    columns:
+      - size: full
         widgets:
           - type: custom-api
             title: motog8power
@@ -37,53 +118,14 @@ pages:
               <div class="color-base">net ↓ {{ .JSON.String "net.rx" }} MB ↑ {{ .JSON.String "net.tx" }} MB</div>
 
           - type: custom-api
-            title: Services
-            cache: 15s
-            url: http://127.0.0.1:8089/stats
-            template: |
-              {{ range .JSON.Array "services" }}
-              <div class="color-base">{{ .String "name" }} ({{ .Int "port" }}) {{ if .Bool "up" }}<span class="color-positive">up</span>{{ else }}<span class="color-negative">down</span>{{ end }}</div>
-              {{ end }}
-
-
-          - type: custom-api
             title: Updates
             cache: 5m
             url: http://127.0.0.1:8089/stats
             template: |
               <div class="color-highlight">{{ .JSON.String "updates.available_text" }} · checked {{ .JSON.String "updates.checked_at" }}</div>
-              <div class="color-base">updater: {{ .JSON.String "updater.state" }}</div>
               {{ range .JSON.Array "updates.apps" }}
               <div class="color-base">{{ .String "name" }} {{ .String "current" }} → {{ .String "latest" }}</div>
               {{ end }}
-              <form method="post" action="/update">
+              <form method="post" action="/update" target="_blank">
                 <button type="submit">Run update</button>
               </form>
-      - size: full
-        widgets:
-          - type: bookmarks
-            groups:
-              - title: Web services
-                links:
-                  - title: AdGuard Home
-                    url: http://dns.home.arpa
-                  - title: Caddy admin
-                    url: http://caddy.home.arpa/config/
-                  - title: Proxy (homelab main)
-                    url: http://proxy.home.arpa
-                  - title: waxum (WhatsApp API)
-                    url: http://waxum.home.arpa
-                  - title: Telegram MCP
-                    url: http://telegram.home.arpa/mcp
-              - title: Network
-                links:
-                  - title: Router (HGU)
-                    url: http://router.home.arpa
-                  - title: This server
-                    url: http://motog8power.home.arpa
-
-          - type: clock
-            hour-format: 24h
-            timezones:
-              - timezone: America/Sao_Paulo
-                label: São Paulo

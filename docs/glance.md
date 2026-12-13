@@ -49,6 +49,9 @@ waxum session `rodrigo`:
   `notify_update = "always"` the end of a run is also sent to the alert
   channels. Glance is pull-based: it renders what `/stats` exposes, it cannot
   send the notification itself.
+- **Run update** opens a new tab on `/update/live`: a full-screen page that
+  follows the log as the run happens (`/update/log?offset=` chunks). Through
+  Caddy, `/update*` goes to phone-status, so the tab is just `home.arpa/update/live`.
 
 Both are configured in `glance/phone-status.toml`. The waxum token is not in
 the repo: the boot script `/data/adb/service.d/89-glance.sh` reads
