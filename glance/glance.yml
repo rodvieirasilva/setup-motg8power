@@ -7,7 +7,7 @@ server:
   assets-path: /data/adb/glance/assets
 
 branding:
-  logo-url: /assets/rj-logo.png
+  logo-url: /assets/rj-logo.png?v=4
   favicon-url: /assets/rj-favicon.png
 
 theme:
