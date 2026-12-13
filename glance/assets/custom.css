@@ -1,0 +1,24 @@
+/* Custom bits for the motog8power dashboard (served from /assets). */
+
+/* Make the update action stand out instead of blending into the list. */
+.update-form {
+  margin-top: 0.9rem;
+}
+
+.update-form button {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-background);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.update-form button:hover {
+  filter: brightness(1.08);
+}
