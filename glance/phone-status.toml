@@ -1,0 +1,40 @@
+# phone-status config for the Moto G8 Power.
+# Deployed to /data/adb/glance/phone-status.toml by setup-motg8power.
+# Everything not set here uses phone-status's built-in defaults.
+
+[server]
+name = "motog8power"
+addr = "127.0.0.1:8089"
+# The on-phone updater installed by `mise run updater-install`, run as the
+# Termux user (same command the old phone-stats helper hardcoded).
+update_command = ["/data/data/com.termux/files/home/bin/update-all.sh"]
+update_user = "u0_a278"
+update_log = "/data/adb/glance/update.log"
+
+# WhatsApp gateway for the /status command in the homelab group.
+# The token is NOT stored here: the boot script exports
+# PHONE_STATUS_WAXUM_TOKEN from /data/adb/waxum/.env.
+[waxum]
+url = "http://127.0.0.1:3451"
+session = "rodrigo"
+group = "120363415340426189@g.us"
+command = "/status"
+command_match = "exact"
+# waxum does not push webhooks for messages sent through its own API, so the
+# group is also polled to catch a /status typed from the operator's account.
+poll_interval = "30s"
+register_webhook = true
+
+# Battery monitor: samples every 10m and messages when the battery is low,
+# never between 23:00 and 07:00, at most once per 6h while still low.
+[alerts]
+enabled = true
+interval = "1h"
+battery_low = 20
+quiet_start = "23:00"
+quiet_end = "07:00"
+cooldown = "1h"
+
+# A waxum channel inherits url/session/token/chat from [waxum].
+[[alerts.channels]]
+type = "waxum"
