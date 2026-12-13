@@ -72,11 +72,23 @@ exec 9>"$LOCK"
 if ! flock -n 9; then
 	# The holder may be an orphaned mbsync from a killed run (the supervisor
 	# died but the child kept the lock). Recover only when no mail-sync.sh
-	# other than this one is alive.
-	others="$(pgrep -f 'mail-sync\.sh' | grep -vx "$$" || true)"
+	# other than this one is alive, by killing every process that still has
+	# the lock open - that includes stray children, not just mbsync itself.
+	others="$(pgrep -f "$BASE/bin/mail-sync\.sh" | grep -vx "$$" || true)"
 	if [ -z "$others" ]; then
-		pkill -f "mbsync -c $BASE/.mbsyncrc" 2>/dev/null || true
-		sleep 2
+		for _ in 1 2 3 4 5; do
+			holders="$(fuser "$LOCK" 2>/dev/null | tr -s ' ' '\n' | grep -E '^[0-9]+$' | grep -vx "$$" || true)"
+			[ -n "$holders" ] || break
+			# shellcheck disable=SC2086
+			kill -TERM $holders 2>/dev/null || true
+			sleep 1
+		done
+		holders="$(fuser "$LOCK" 2>/dev/null | tr -s ' ' '\n' | grep -E '^[0-9]+$' | grep -vx "$$" || true)"
+		if [ -n "$holders" ]; then
+			# shellcheck disable=SC2086
+			kill -KILL $holders 2>/dev/null || true
+			sleep 1
+		fi
 	fi
 	if ! flock -n 9; then
 		log "previous sync still running - skipping this run"
