@@ -34,6 +34,8 @@ battery_low = 20
 quiet_start = "23:00"
 quiet_end = "07:00"
 cooldown = "1h"
+# Send the /update result (ok or failed) to the channels above.
+notify_update = "always"
 
 # A waxum channel inherits url/session/token/chat from [waxum].
 [[alerts.channels]]

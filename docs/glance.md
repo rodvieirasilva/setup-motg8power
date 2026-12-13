@@ -44,6 +44,11 @@ waxum session `rodrigo`:
   20% a message goes to every configured `[[alerts.channels]]` (here one
   waxum channel, which inherits url/session/token/group from `[waxum]`), at
   most once per 6h, never between 23:00 and 07:00.
+- **Update runs** - the Updates widget shows `updater: running since ...` or
+  the last result (`finished 12:03:11 in 1m2s (exit 0)`), and with
+  `notify_update = "always"` the end of a run is also sent to the alert
+  channels. Glance is pull-based: it renders what `/stats` exposes, it cannot
+  send the notification itself.
 
 Both are configured in `glance/phone-status.toml`. The waxum token is not in
 the repo: the boot script `/data/adb/service.d/89-glance.sh` reads

@@ -1,0 +1,89 @@
+# Glance dashboard for the Moto G8 Power
+# Deployed to /data/adb/glance/glance.yml by setup-motg8power.
+# Theme mirrors the "Blue Romantic" palette of rodvieirasilva.github.io.
+
+server:
+  port: 8085
+  assets-path: /data/adb/glance/assets
+  logo-url: /assets/rj-logo.svg
+  favicon-url: /assets/rj-logo.svg
+
+theme:
+  background-color: 222 62 8
+  primary-color: 217 100 75
+  positive-color: 147 50 57
+  negative-color: 353 100 74
+  contrast-multiplier: 1.1
+
+pages:
+  - name: Home
+    columns:
+      - size: small
+        widgets:
+          - type: custom-api
+            title: motog8power
+            cache: 15s
+            url: http://127.0.0.1:8089/stats
+            template: |
+              <div class="size-h3 color-highlight">{{ .JSON.String "health.text" }}</div>
+              <div class="color-base">{{ .JSON.Int "battery.percent" }}% battery · {{ .JSON.String "battery.health" }}</div>
+              <div class="color-base">{{ .JSON.String "battery.status" }} · {{ .JSON.String "battery.temp" }} °C · {{ .JSON.String "battery.current" }} mA · {{ .JSON.String "battery.voltage" }} V</div>
+              <div class="color-base">up {{ .JSON.String "uptime.human" }}</div>
+              <div class="color-base">CPU {{ .JSON.Int "cpu.percent" }}% · {{ .JSON.String "cpu.temp" }} °C · {{ .JSON.Int "cpu.cores" }} cores</div>
+              <div class="color-base">load {{ .JSON.String "load.raw" }} ({{ .JSON.Int "load.percent" }}% of {{ .JSON.Int "load.cores" }})</div>
+              <div class="color-base">RAM {{ .JSON.Int "memory.used_percent" }}% of {{ .JSON.Int "memory.total_mb" }} MB</div>
+              <div class="color-base">/data {{ .JSON.Int "disk.used_percent" }}% · {{ .JSON.String "disk.free" }} GB free</div>
+              <div class="color-base">Wi-Fi {{ .JSON.Int "net.wifi_quality" }}/70 · {{ .JSON.Int "net.wifi_dbm" }} dBm</div>
+              <div class="color-base">net ↓ {{ .JSON.String "net.rx" }} MB ↑ {{ .JSON.String "net.tx" }} MB</div>
+
+          - type: custom-api
+            title: Services
+            cache: 15s
+            url: http://127.0.0.1:8089/stats
+            template: |
+              {{ range .JSON.Array "services" }}
+              <div class="color-base">{{ .String "name" }} ({{ .Int "port" }}) {{ if .Bool "up" }}<span class="color-positive">up</span>{{ else }}<span class="color-negative">down</span>{{ end }}</div>
+              {{ end }}
+
+
+          - type: custom-api
+            title: Updates
+            cache: 5m
+            url: http://127.0.0.1:8089/stats
+            template: |
+              <div class="color-highlight">{{ .JSON.String "updates.available_text" }} · checked {{ .JSON.String "updates.checked_at" }}</div>
+              <div class="color-base">updater: {{ .JSON.String "updater.state" }}</div>
+              {{ range .JSON.Array "updates.apps" }}
+              <div class="color-base">{{ .String "name" }} {{ .String "current" }} → {{ .String "latest" }}</div>
+              {{ end }}
+              <form method="post" action="/update">
+                <button type="submit">Run update</button>
+              </form>
+      - size: full
+        widgets:
+          - type: bookmarks
+            groups:
+              - title: Web services
+                links:
+                  - title: AdGuard Home
+                    url: http://dns.home.arpa
+                  - title: Caddy admin
+                    url: http://caddy.home.arpa/config/
+                  - title: Proxy (homelab main)
+                    url: http://proxy.home.arpa
+                  - title: waxum (WhatsApp API)
+                    url: http://waxum.home.arpa
+                  - title: Telegram MCP
+                    url: http://telegram.home.arpa/mcp
+              - title: Network
+                links:
+                  - title: Router (HGU)
+                    url: http://router.home.arpa
+                  - title: This server
+                    url: http://motog8power.home.arpa
+
+          - type: clock
+            hour-format: 24h
+            timezones:
+              - timezone: America/Sao_Paulo
+                label: São Paulo
