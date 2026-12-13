@@ -1,3 +1,9 @@
 [submodule "submodules/waxum"]
 	path = submodules/waxum
 	url = https://github.com/rodvieirasilva/waxum.git
+[submodule "submodules/isync"]
+	path = submodules/isync
+	url = https://git.code.sf.net/p/isync/isync
+[submodule "submodules/cyrus-sasl-xoauth2"]
+	path = submodules/cyrus-sasl-xoauth2
+	url = https://github.com/moriyoshi/cyrus-sasl-xoauth2.git

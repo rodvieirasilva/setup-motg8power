@@ -1,0 +1,141 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Mail backup on the phone: mbsync every account in mailbackup/accounts.json,
+# then report failure (expired token, network, stale backup) to WhatsApp via
+# waxum.
+#
+# Installed by setup-motg8power as ~/mailbackup/bin/mail-sync.sh and run from
+# cron every 15 minutes.
+#
+# Files (all under ~/mailbackup, deployed by scripts/setup/install-mailbackup.sh):
+#   accounts.json          OAuth accounts (refresh tokens) - never committed
+#   .mbsyncrc              generated from the accounts
+#   Maildir/<account>/     the archive
+#   bin/xoauth.py          access-token helper used by mbsync
+#   state/                 last run status, lock, log, last success/alert
+#
+# Environment: MAIL_ALERT_COOLDOWN (default 6h), MAIL_STALE_AFTER (default 6h),
+# MAIL_SYNC_TIMEOUT (default 50m - cron runs every 15m, flock skips overlaps).
+
+set -u
+set -o pipefail
+
+BASE="$HOME/mailbackup"
+STATE="$BASE/state"
+LOG="$STATE/mail-sync.log"
+STATUS="$STATE/status"
+LOCK="$STATE/mail-sync.lock"
+ACCOUNTS="$BASE/accounts.json"
+MBSYNC="$HOME/.local/bin/mbsync"
+XOAUTH="$BASE/bin/xoauth.py"
+TIMEOUT="${MAIL_SYNC_TIMEOUT:-50m}"
+COOLDOWN="${MAIL_ALERT_COOLDOWN:-21600}"
+STALE_AFTER="${MAIL_STALE_AFTER:-21600}"
+
+mkdir -p "$STATE"
+
+log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
+warn() { printf 'WARN: %s\n' "$*" >&2; }
+
+# keep the log bounded (2 x 2500 lines)
+if [ -f "$LOG" ] && [ "$(wc -l <"$LOG")" -gt 5000 ]; then
+	tail -n 2500 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+
+# Alert at most once per cooldown window. Returns 0 when an alert was sent.
+alert() {
+	local msg="$1" now last
+	now="$(date +%s)"
+	last="$(cat "$STATE/last-alert" 2>/dev/null || echo 0)"
+	if [ $((now - last)) -lt "$COOLDOWN" ]; then
+		log "alert suppressed (sent $(((now - last) / 60))m ago)"
+		return 1
+	fi
+	if "$BASE/bin/alert-send.sh" "$msg" >>"$LOG" 2>&1; then
+		echo "$now" >"$STATE/last-alert"
+		return 0
+	fi
+	warn "could not send the WhatsApp alert"
+	return 1
+}
+
+if [ ! -f "$ACCOUNTS" ]; then
+	log "no $ACCOUNTS - run scripts/tools/extract-mail-tokens.sh on the host and redeploy"
+	exit 2
+fi
+[ -x "$MBSYNC" ] || {
+	log "mbsync missing at $MBSYNC - run: mise run mbsync-install"
+	exit 2
+}
+
+# Never let two syncs overlap: a run that hits the lock just skips.
+exec 9>"$LOCK"
+if ! flock -n 9; then
+	# The holder may be an orphaned mbsync from a killed run (the supervisor
+	# died but the child kept the lock). Recover only when no mail-sync.sh
+	# other than this one is alive.
+	others="$(pgrep -f 'mail-sync\.sh' | grep -vx "$$" || true)"
+	if [ -z "$others" ]; then
+		pkill -f "mbsync -c $BASE/.mbsyncrc" 2>/dev/null || true
+		sleep 2
+	fi
+	if ! flock -n 9; then
+		log "previous sync still running - skipping this run"
+		exit 0
+	fi
+	log "recovered the lock from an orphaned sync"
+fi
+
+# --- sync -------------------------------------------------------------------
+# Previous success time - read before this run can overwrite it.
+prev_success="$(cat "$STATE/last-success" 2>/dev/null || echo 0)"
+failed=""
+# -k: SIGKILL 60s after the timeout, so a hung mbsync never wedges the lock
+timeout -k 60 "$TIMEOUT" "$MBSYNC" -c "$BASE/.mbsyncrc" -a >"$STATE/mbsync.out" 2>&1
+rc=$?
+tail -n 20 "$STATE/mbsync.out" >>"$LOG"
+
+if [ "$rc" -ne 0 ]; then
+	if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+		failed="timed out after $TIMEOUT"
+	else
+		failed="$(grep -E 'Error|error|failed|invalid_grant|expired' "$STATE/mbsync.out" | head -n 3 | tr '\n' ' ')"
+		[ -n "$failed" ] || failed="mbsync exit $rc"
+	fi
+fi
+
+# --- token check ------------------------------------------------------------
+# Check every account even when mbsync only reported one failure, so the alert
+# names all the dead logins.
+token_errors=""
+while IFS= read -r user; do
+	[ -n "$user" ] || continue
+	if ! err="$(XOAUTH_ACCOUNTS="$ACCOUNTS" "$XOAUTH" access "$user" 2>&1 >/dev/null)"; then
+		token_errors="$token_errors$user: $(printf '%s' "$err" | tail -n 1 | cut -c1-100) "
+	fi
+done < <(python -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))))' "$ACCOUNTS" 2>/dev/null)
+
+now="$(date +%s)"
+
+if [ -n "$failed" ] || [ -n "$token_errors" ]; then
+	msg="mail backup FAILED on motog8power"
+	[ -n "$failed" ] && msg="$msg - sync: ${failed:0:280}"
+	[ -n "$token_errors" ] && msg="$msg - tokens: ${token_errors:0:380}"
+	msg="$msg - fix: log in again in Thunderbird, run 'mise run mail-tokens' + 'mise run mailbackup-install'"
+	log "$msg"
+	printf 'failed %s\n%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$msg" >"$STATUS"
+	alert "$msg" || true
+	exit 1
+fi
+
+count="$(find "$BASE/Maildir" -type f -path '*/cur/*' 2>/dev/null | wc -l)"
+printf 'ok %s messages=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$count" >"$STATUS"
+log "sync ok - $count archived messages"
+
+# --- staleness watchdog -----------------------------------------------------
+# Runs after a successful sync: if the previous success is older than
+# STALE_AFTER, the backup had silently stopped (cron dead, phone off) - the
+# exact case a failure alert never catches.
+if [ "$prev_success" -gt 0 ] && [ $((now - prev_success)) -gt "$STALE_AFTER" ]; then
+	alert "mail backup on motog8power was stale for $(((now - prev_success) / 3600))h (last success $(date -d "@$prev_success" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$prev_success")) - check cron/mbsync" || true
+fi
+date +%s >"$STATE/last-success"
