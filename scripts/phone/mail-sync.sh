@@ -18,7 +18,8 @@
 #
 # Environment: MAILBACKUP_BASE (default ~/mailbackup),
 # MAIL_ALERT_COOLDOWN (default 6h), MAIL_STALE_AFTER (default 6h),
-# MAIL_SYNC_TIMEOUT (default 50m - cron runs every 15m, flock skips overlaps).
+# MAIL_SYNC_TIMEOUT (default 50m, split evenly across accounts - cron runs
+# every 15m and flock skips the overlapping runs).
 
 set -u
 set -o pipefail
@@ -75,6 +76,23 @@ fi
 	exit 2
 }
 
+# mbsync processes channels in config order, so one huge account inside a
+# single -a run would starve the rest. Split the budget over the accounts and
+# run each one separately - every account progresses on every run.
+duration_secs() {
+	case "$1" in
+	*h) echo $((${1%h} * 3600)) ;;
+	*m) echo $((${1%m} * 60)) ;;
+	*s) echo "${1%s}" ;;
+	*) echo "$1" ;;
+	esac
+}
+ACCOUNT_LIST="$(python -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))))' "$ACCOUNTS" 2>/dev/null || true)"
+account_count="$(printf '%s\n' "$ACCOUNT_LIST" | grep -c . || true)"
+[ "$account_count" -gt 0 ] || account_count=1
+PER_ACCOUNT=$(($(duration_secs "$TIMEOUT") / account_count))
+[ "$PER_ACCOUNT" -ge 1 ] || PER_ACCOUNT=1
+
 # Never let two syncs overlap: a run that hits the lock just skips.
 exec 9>"$LOCK"
 if ! flock -n 9; then
@@ -117,7 +135,14 @@ prev_success="$(cat "$STATE/last-success" 2>/dev/null || echo 0)"
 failed=""
 
 run_mbsync() {
-	timeout -k 60 "$TIMEOUT" "$MBSYNC" -c "$BASE/.mbsyncrc" -a >"$STATE/mbsync.out" 2>&1
+	local acc rc=0 r
+	: >"$STATE/mbsync.out"
+	for acc in $ACCOUNT_LIST; do
+		timeout -k 60 "$PER_ACCOUNT" "$MBSYNC" -c "$BASE/.mbsyncrc" "$acc" >>"$STATE/mbsync.out" 2>&1
+		r=$?
+		[ "$r" -eq 0 ] || rc=$r
+	done
+	return "$rc"
 }
 
 run_mbsync
@@ -135,7 +160,7 @@ tail -n 20 "$STATE/mbsync.out" >>"$LOG"
 
 if [ "$rc" -ne 0 ]; then
 	if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-		failed="timed out after $TIMEOUT"
+		failed="timed out (${PER_ACCOUNT}s per account)"
 	else
 		failed="$(grep -E 'Error|error|failed|invalid_grant|expired' "$STATE/mbsync.out" | head -n 3 | tr '\n' ' ')"
 		[ -n "$failed" ] || failed="mbsync exit $rc"

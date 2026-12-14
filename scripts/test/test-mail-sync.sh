@@ -51,6 +51,7 @@ make_sandbox() {
 
 	cat >"$SANDBOX/.local/bin/mbsync" <<'EOF'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >>"$HOME/mbsync.calls"
 case "$(cat "$HOME/mbsync.mode")" in
 sleep) exec sleep 120 ;;
 fail) echo "Error: connection lost" >&2; exit 3 ;;
@@ -164,6 +165,13 @@ for i in $(seq 1 "$ITERATIONS"); do
 	check "dead token writes failed status" status_has 'failed'
 	check "dead token is named" status_has 'a@example.com'
 	check "dead token sends an alert" alerts_has 'invalid_grant'
+
+	# 9. every account gets its own mbsync run (no channel starvation)
+	rm -f "$SANDBOX/token-fail" "$SANDBOX/mbsync.calls"
+	echo '{"a@example.com": {"host": "imap.example.com"}, "b@example.com": {"host": "imap.example.com"}}' \
+		>"$SANDBOX/mailbackup/accounts.json"
+	run_sync MAIL_ALERT_COOLDOWN=0
+	check "both accounts are synced" grep -q 'b@example.com' "$SANDBOX/mbsync.calls"
 
 	[ "${KEEP:-0}" = 1 ] || rm -rf "$SANDBOX"
 done
