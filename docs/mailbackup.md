@@ -26,13 +26,35 @@ root-only paths such as `/data/adb`, but not Termux's private storage
 
 ## What is archived
 
-Every selectable mailbox of every account (`Patterns *`, `Create Near` - new
-server folders are mirrored locally, nothing is ever removed). Gmail accounts
-are the exception: only `All Mail`, `Spam` and `Trash` are synced, because All
-Mail already contains INBOX, Sent and every label folder - syncing those too
-would store most messages two or three times. `scripts/tools/mail-folders.py`
-decides per account from the server's special-use flags at deploy time, so new
-accounts are handled automatically.
+Every mailbox of every account (`Patterns *`, `Create Near` - new server
+folders are mirrored locally, nothing is ever removed). For Gmail this means
+All Mail *and* every label folder: the same message is stored once per label,
+which is what preserves the label structure. `mail-dedupe.sh` runs `fclones`
+on a schedule and replaces identical message files with hardlinks, so the
+phone pays once per unique message while the structure stays complete.
+
+## Hardlink dedupe
+
+Gmail's label folders store the same message many times. `mail-dedupe.sh`
+(installed to `/data/adb/mailbackup/bin`, daily cron at 04:30) runs `fclones`
+over `cur/` and `new/` only - never `tmp/`, dotfiles or empty files - with a
+persistent hash cache in `state/cache`, replacing identical files with
+hardlinks. It waits on the same flock as the sync, so it never runs while
+mbsync is writing; mbsync only creates/renames/deletes names, so shared inodes
+are safe.
+
+`fclones` has no ARM64 release and no Termux package; it is cross-built on the
+host from crates.io:
+
+```bash
+rustup target add aarch64-unknown-linux-musl   # once
+CC_aarch64_unknown_linux_musl="zig cc -target aarch64-linux-musl" \
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld \
+cargo install fclones --locked --target aarch64-unknown-linux-musl --root .build/fclones
+```
+
+(`zig` provides the C compiler blake3 wants; `llvm-ar` is in the Rust toolchain.)
+The binary is gitignored - `install-mailbackup.sh` pushes it when present.
 
 ## Why mbsync and not Thunderbird on the phone
 
