@@ -104,6 +104,19 @@ source. Remove the old tree once the new sync is confirmed:
 adb shell su -c 'rm -rf /data/data/com.termux/files/home/mailbackup/Maildir'
 ```
 
+## What stays in Termux (and why it is not backed up)
+
+Only the cron trigger (Termux's crontab), its log (`state/cron.log`) and the
+mbsync build id stay in `~/mailbackup`. They are reproducible from this repo
+(`mise run mailbackup-install`) or disposable, so UBack backs up nothing from
+Termux itself. The same goes for `~/.ssh/authorized_keys` and
+`~/.termux/start-sshd.sh`, which `mise run ssh` regenerates.
+
+Why not just back them up: UBack's `su` child inherits the app's SELinux MLS
+categories (`s0:c35,...`), while Termux's data carries its own
+(`s0:c22,...`) - one differing category is enough to block access. `/data/adb`
+is `s0`, which is exactly why the archive lives there.
+
 ## Why mbsync is compiled
 
 No usable prebuilt binary exists for Termux:

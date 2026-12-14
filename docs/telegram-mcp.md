@@ -1,13 +1,15 @@
 # Telegram MCP
 
 The Telegram MCP server ([chigwell/telegram-mcp](https://github.com/chigwell/telegram-mcp))
-runs in Termux on the phone and exposes a Telegram bot (or account) to MCP
-clients over HTTP.
+runs as root from `/data/adb/telegram-mcp` on the phone (Termux provides the
+userland) and exposes a Telegram bot (or account) to MCP clients over HTTP.
+It lives under `/data/adb` so UBack can back it up - Termux's private storage
+is not readable by the backup app even with root.
 
 | | |
 | --- | --- |
-| Phone service | `~/telegram-mcp` (Termux), started by `/data/adb/service.d/93-telegram-mcp.sh` |
-| Run script | `~/telegram-mcp/run.sh` (`uv run telegram-mcp --transport http`) |
+| Phone service | `/data/adb/telegram-mcp` (root), started by `/data/adb/service.d/93-telegram-mcp.sh` |
+| Run script | `/data/adb/telegram-mcp/run.sh` (`uv run telegram-mcp --transport http`) |
 | Listen | `127.0.0.1:8765` (`/mcp`), proxied by Caddy as `telegram.home.arpa` |
 | Auth | `Authorization: Bearer $TELEGRAM_MCP_HTTP_TOKEN` (`.env`) |
 | Account | bot `@sfvshomebot` - session in `.env` as `TELEGRAM_SESSION_STRING` |
@@ -19,9 +21,10 @@ ai-utils' `skills/telegram-mcp`). This doc covers the setup.
 
 ```sh
 pkg install -y python git
-git clone https://github.com/chigwell/telegram-mcp.git ~/telegram-mcp
-cd ~/telegram-mcp
-uv sync --python $PREFIX/bin/python3
+# /data/adb is root-only, so the clone goes through su:
+su -c 'git clone https://github.com/chigwell/telegram-mcp.git /data/adb/telegram-mcp'
+cd /data/adb/telegram-mcp   # from a root shell
+HOME=/data/adb/telegram-mcp uv sync --python $PREFIX/bin/python3
 ```
 
 Gotchas on Termux:
@@ -39,7 +42,7 @@ tokens. Generate the bot session with Telethon instead (script:
 `scripts/phone/telegram-bot-session.py` in this repo):
 
 ```sh
-cd ~/telegram-mcp
+cd /data/adb/telegram-mcp   # from a root shell
 TELEGRAM_API_ID=... TELEGRAM_API_HASH=... TELEGRAM_BOT_TOKEN=... \
   uv run python ~/bin/telegram-bot-session.py
 ```
@@ -51,7 +54,7 @@ Store the printed `1A...` string in `.env` as `TELEGRAM_SESSION_STRING` (secret)
 Host secrets (tokens, API hash, session, SSH/UI passwords) live in
 `~/.credentials`, loaded by `scripts/lib.sh`; non-secret settings (IPs, ports,
 usernames) stay in this repo's `.env`. The phone keeps its own
-`~/telegram-mcp/.env` at runtime.
+`/data/adb/telegram-mcp/.env` at runtime.
 
 ```sh
 # ~/.credentials

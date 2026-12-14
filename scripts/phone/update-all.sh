@@ -147,20 +147,16 @@ fi
 
 # --- telegram-mcp ----------------------------------------------------------
 log "checking telegram-mcp"
-# $HOME is not reliable here: the updater may be started by phone-status via
-# `su u0_a278`, which keeps the caller's HOME (usually /). Use the real path.
-TERMUX_HOME=/data/data/com.termux/files/home
-TG_DIR="$TERMUX_HOME/telegram-mcp"
-if [ -d "$TG_DIR/.git" ]; then
-	if (cd "$TG_DIR" && HOME="$TERMUX_HOME" git -c safe.directory="$TG_DIR" pull --ff-only -q && HOME="$TERMUX_HOME" ANDROID_API_LEVEL=30 uv sync -q); then
-		if pgrep -f "telegram-mcp --transport http" >/dev/null; then
-			pkill -f "telegram-mcp --transport http" || true
-			sleep 1
-			(cd "$TG_DIR" && HOME="$TERMUX_HOME" nohup ./run.sh >>"$TG_DIR/mcp.log" 2>&1 &)
-			log "telegram-mcp updated and restarted"
-		else
-			log "telegram-mcp updated (server not running)"
-		fi
+# The service lives in root-only /data/adb (UBack backs it up), so the update
+# runs through su. $HOME is not reliable here: the updater may be started by
+# phone-status via `su u0_a278`, which keeps the caller's HOME (usually /).
+TG_DIR=/data/adb/telegram-mcp
+if asroot "test -d $TG_DIR/.git"; then
+	if asroot "cd $TG_DIR && PATH=$PATH HOME=$TG_DIR git -c safe.directory=$TG_DIR pull --ff-only -q && PATH=$PATH HOME=$TG_DIR ANDROID_API_LEVEL=30 uv sync -q"; then
+		asroot "pkill -f 'telegram-mcp --transport http'" || true
+		sleep 1
+		asroot "HOME=$TG_DIR nohup $TG_DIR/run.sh >>$TG_DIR/mcp.log 2>&1 &"
+		log "telegram-mcp updated and restarted"
 	else
 		warn "telegram-mcp update failed"
 	fi
