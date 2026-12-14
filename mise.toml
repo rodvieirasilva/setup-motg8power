@@ -40,11 +40,11 @@ description = "Install/update Tailscale on the phone and connect it"
 run = "./scripts/setup/tailscale.sh"
 
 [tasks.wait]
-description = "Wait for the phone after a reboot (network, adb, root ssh)"
+description = "Wait for the phone after a reboot (network, adb, ssh, dns, web, mail)"
 run = "./scripts/ops/wait-for-phone.sh"
 
 [tasks.reboot-test]
-description = "Reboot the phone and wait for it to come back"
+description = "Reboot the phone and verify every service comes back"
 run = "./scripts/ops/wait-for-phone.sh --reboot"
 
 [tasks.dns-install]
