@@ -154,7 +154,7 @@ pages:
             template: |
               <div class="color-highlight">{{ .JSON.String "updates.available_text" }} · checked {{ .JSON.String "updates.checked_at" }}</div>
               {{ range .JSON.Array "updates.apps" }}
-              <div class="color-base">{{ .String "name" }} {{ .String "current" }} → {{ .String "latest" }}</div>
+              <div class="color-base">{{ .String "name" }} {{ .String "current" }}{{ if eq (.String "state") "new" }} → {{ .String "latest" }}{{ else if eq (.String "state") "unknown" }} (latest {{ .String "latest" }}){{ end }}</div>
               {{ end }}
               <div class="color-base">mbsync {{ .JSON.String "mail.mbsync_version" }} · {{ .JSON.String "mail.update_text" }}</div>
               <div class="color-base">uback {{ .JSON.String "uback.version" }} · {{ .JSON.String "uback.update_text" }}</div>
