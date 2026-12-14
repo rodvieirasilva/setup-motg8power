@@ -54,6 +54,16 @@ make_sandbox() {
 case "$(cat "$HOME/mbsync.mode")" in
 sleep) exec sleep 120 ;;
 fail) echo "Error: connection lost" >&2; exit 3 ;;
+journal)
+	if [ ! -f "$HOME/journal-once" ]; then
+		touch "$HOME/journal-once"
+		echo "partial" >"$HOME/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal"
+		echo "Error: malformed journal entry at $HOME/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal:42" >&2
+		exit 1
+	fi
+	echo "sync ok"
+	exit 0
+	;;
 *) echo "sync ok"; exit 0 ;;
 esac
 EOF
@@ -141,7 +151,14 @@ for i in $(seq 1 "$ITERATIONS"); do
 	check "orphan is gone" bash -c "! kill -0 $orphan 2>/dev/null"
 	check "lock released after recovery" lock_free
 
-	# 7. dead token while the sync itself succeeds
+	# 7. corrupt journal from a killed run: removed and retried once
+	echo journal >"$SANDBOX/mbsync.mode"
+	run_sync MAIL_ALERT_COOLDOWN=0
+	check "corrupt journal is recovered" status_has '^ok'
+	check "journal recovery is logged" log_has 'malformed mbsync journal'
+	check "corrupt journal file is gone" test ! -f "$SANDBOX/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal"
+
+	# 8. dead token while the sync itself succeeds
 	touch "$SANDBOX/token-fail"
 	run_sync MAIL_ALERT_COOLDOWN=0
 	check "dead token writes failed status" status_has 'failed'

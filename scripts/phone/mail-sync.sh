@@ -101,9 +101,22 @@ fi
 # Previous success time - read before this run can overwrite it.
 prev_success="$(cat "$STATE/last-success" 2>/dev/null || echo 0)"
 failed=""
-# -k: SIGKILL 60s after the timeout, so a hung mbsync never wedges the lock
-timeout -k 60 "$TIMEOUT" "$MBSYNC" -c "$BASE/.mbsyncrc" -a >"$STATE/mbsync.out" 2>&1
+
+run_mbsync() {
+	timeout -k 60 "$TIMEOUT" "$MBSYNC" -c "$BASE/.mbsyncrc" -a >"$STATE/mbsync.out" 2>&1
+}
+
+run_mbsync
 rc=$?
+if [ "$rc" -ne 0 ] && grep -q 'malformed journal' "$STATE/mbsync.out"; then
+	# A killed run leaves a corrupt journal. It only records the in-flight
+	# transaction, so dropping it is safe - mbsync then rescans the mailbox.
+	log "malformed mbsync journal - removing it and retrying"
+	find "$BASE/Maildir" -name '.mbsyncstate.journal' -exec rm -f {} + 2>/dev/null
+	find "$BASE/Maildir" -name '.mbsyncstate.new' -exec rm -f {} + 2>/dev/null
+	run_mbsync
+	rc=$?
+fi
 tail -n 20 "$STATE/mbsync.out" >>"$LOG"
 
 if [ "$rc" -ne 0 ]; then
@@ -132,7 +145,11 @@ if [ -n "$failed" ] || [ -n "$token_errors" ]; then
 	msg="mail backup FAILED on motog8power"
 	[ -n "$failed" ] && msg="$msg - sync: ${failed:0:280}"
 	[ -n "$token_errors" ] && msg="$msg - tokens: ${token_errors:0:380}"
-	msg="$msg - fix: log in again in Thunderbird, run 'mise run mail-tokens' + 'mise run mailbackup-install'"
+	if [ -n "$token_errors" ]; then
+		msg="$msg - fix: log in again in Thunderbird, run 'mise run mail-tokens' + 'mise run mailbackup-install'"
+	else
+		msg="$msg - fix: check ~/mailbackup/state/mail-sync.log"
+	fi
 	log "$msg"
 	printf 'failed %s\n%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$msg" >"$STATUS"
 	alert "$msg" || true

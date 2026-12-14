@@ -50,14 +50,25 @@ log "  upstream release:   $latest"
 log "  XOAUTH2 plugin:     ${xoauth2:+installed}${xoauth2:-missing}"
 
 if [[ "$UPDATE_CHECK" -eq 1 ]]; then
+	need=0
 	if [[ -n "$repo_version" && "$repo_version" != none && "$build_id" != "$repo_version" ]]; then
 		log "  -> repo/isync changed ($build_id -> $repo_version): rebuild"
-		exit 1
+		need=1
 	fi
-	if [[ "$latest" != unknown && "$latest" != "$(sed 's/^v//;s/-.*//' <<<"$repo_version")" ]]; then
-		log "  -> newer isync upstream ($latest): update submodules/isync"
+	# The fork is what the phone is built from; upstream is what feeds the fork.
+	fork_url="$(git config -f "$REPO_ROOT/.gitmodules" submodule.submodules/isync.url)"
+	fork_head="$(git ls-remote "$fork_url" android 2>/dev/null | cut -f1 || true)"
+	local_head="$(git -C "$REPO_ISYNC" rev-parse HEAD 2>/dev/null || true)"
+	if [[ -n "$fork_head" && "$fork_head" != "$local_head" ]]; then
+		log "  -> fork android branch moved ($fork_head): git submodule update --remote submodules/isync"
+		need=1
 	fi
-	exit 0
+	latest_num="${latest#v}"
+	repo_num="$(sed 's/^v//;s/-.*//' <<<"$repo_version")"
+	if [[ "$latest" != unknown && "$latest_num" != "$repo_num" ]]; then
+		log "  -> upstream isync $latest is newer than the submodule ($repo_num): rebase the fork"
+	fi
+	exit "$need"
 fi
 
 log "cron:"
