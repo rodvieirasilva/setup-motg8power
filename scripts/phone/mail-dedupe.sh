@@ -47,7 +47,8 @@ if ! flock -w 7200 9; then
 fi
 
 # Only message files: cur/ and new/ (never tmp/), no dotfiles (--hidden is not
-# passed) and no empty files (--min 1).
+# passed) and no empty files (--min 1). blake3 (not the default 128-bit metro)
+# because a wrong link would silently merge two different messages.
 mapfile -d '' dirs < <(find "$MAILDIR" -type d \( -name cur -o -name new \) -print0)
 if [ "${#dirs[@]}" -eq 0 ]; then
 	log "no mailboxes - nothing to do"
@@ -76,12 +77,12 @@ fi
 before="$(df -B1 /data 2>/dev/null | awk 'NR > 1 { print $3; exit }')"
 log "scanning ${#dirs[@]} mailboxes (threads=$THREADS dry-run=$DRY_RUN)"
 if [ "$DRY_RUN" = 1 ]; then
-	"$FCLONES" group --cache --min 1 --threads "$THREADS" \
+	"$FCLONES" group --cache --min 1 --hash-fn blake3 --threads "$THREADS" \
 		"${dirs[@]}" >"$GROUP_REPORT"
 	rc=$?
 	grep "redundant files" "$GROUP_REPORT" >>"$LOG" || true
 else
-	"$FCLONES" group --cache --min 1 --threads "$THREADS" \
+	"$FCLONES" group --cache --min 1 --hash-fn blake3 --threads "$THREADS" \
 		"${dirs[@]}" | "$FCLONES" link
 	rc=$?
 fi

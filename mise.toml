@@ -123,6 +123,10 @@ run = "./scripts/check/status-mailbackup.sh"
 description = "Test the mail backup sync logic with stub binaries (5s timeout)"
 run = "./scripts/test/test-mail-sync.sh"
 
+[tasks.test-mail-dedupe]
+description = "Test the hardlink dedupe wrapper with a stub fclones"
+run = "./scripts/test/test-mail-dedupe.sh"
+
 [tasks.up]
 description = "Update everything: repo, DNS binary/config, then run checks"
 alias = "u"
