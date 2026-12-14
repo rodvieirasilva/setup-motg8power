@@ -34,6 +34,10 @@ Gotchas on Termux:
 - Rust dependencies (`rpds-py`, `pydantic-core`, ...) build from source and need
   `ANDROID_API_LEVEL=30` plus the Termux `rust` package.
 - Pillow needs `libjpeg-turbo libtiff libwebp freetype libimagequant littlecms zlib openjpeg xz-utils libxcb pkg-config`.
+- A cold build takes hours on the phone. The compiled wheels are kept in
+  `artifacts/telegram-mcp/wheels/` - restore them with
+  `uv sync --find-links <repo>/artifacts/telegram-mcp/wheels` instead of
+  compiling again (see the README there).
 
 ## Bot session
 

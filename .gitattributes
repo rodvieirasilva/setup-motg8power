@@ -1,6 +1,8 @@
 # Binaries kept in the repo on purpose: prebuilt phone artifacts
 artifacts/**/*.so binary
 artifacts/**/mbsync binary
+artifacts/**/*.whl binary
+artifacts/**/fclones binary
 
 # Keep diffs readable for the rest
 * text=auto
