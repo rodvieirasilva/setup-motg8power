@@ -35,9 +35,11 @@ The phone's dashboard, served as `home.arpa` (plus `motog8power.home.arpa`,
 `phone-status serve` also answers the homelab group on WhatsApp, through the
 waxum session `rodrigo`:
 
-- **/status** - any message starting with `/status` in the homelab group
-  (`120363415340426189@g.us`) gets a snapshot reply (battery, CPU, RAM, disk,
-  services, updates, uptime). waxum posts messages to
+- **/status** - a message that is exactly `/status` (`command_match = "exact"`)
+  in the homelab group (`120363415340426189@g.us`) gets a snapshot reply:
+  health, battery, CPU/load, RAM, disk, services up/down, pending updates by
+  name, mail (last sync, next run, mbsync update), UBack (running progress or
+  last success) and uptime. waxum posts messages to
   `http://127.0.0.1:8089/webhook/waxum`; `register_webhook = true` makes
   phone-status register that webhook at startup.
 - **Battery alerts** - every 10 minutes the battery is sampled; at or below
