@@ -51,7 +51,7 @@ adb_root "mkdir -p $CADDY_DIR
 
 cat >"$TMP/95-caddy.sh" <<EOF
 #!/system/bin/sh
-# Start Caddy (installed by setup-motg8power)
+# Start Caddy (installed by setup-motog8power)
 sleep 12
 export HOME=$CADDY_DIR
 export XDG_DATA_HOME=$CADDY_DIR/data

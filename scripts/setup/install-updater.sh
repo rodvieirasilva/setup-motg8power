@@ -15,11 +15,11 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 cat >"$TMP/bashrc-block" <<'EOF'
-# >>> setup-motg8power aliases >>>
+# >>> setup-motog8power aliases >>>
 # Update everything on this phone: Termux packages, AdGuard Home, Caddy
 alias ua='$HOME/bin/update-all.sh'
 alias updateall='$HOME/bin/update-all.sh'
-# <<< setup-motg8power aliases <<<
+# <<< setup-motog8power aliases <<<
 EOF
 
 adb_dev push "$REPO_ROOT/scripts/phone/update-all.sh" /data/local/tmp/update-all.sh >/dev/null
@@ -29,7 +29,7 @@ adb_root "mkdir -p $TERMUX_HOME/bin
   chown $TERMUX_USER:$TERMUX_USER $TERMUX_HOME/bin $TERMUX_HOME/bin/update-all.sh
   chmod 755 $TERMUX_HOME/bin/update-all.sh
   touch $TERMUX_HOME/.bashrc
-  sed -i \"/# >>> setup-motg8power aliases >>>/,/# <<< setup-motg8power aliases <<</d\" $TERMUX_HOME/.bashrc
+  sed -i \"/# >>> setup-motog8power aliases >>>/,/# <<< setup-motog8power aliases <<</d\" $TERMUX_HOME/.bashrc
   cat /data/local/tmp/bashrc-block >> $TERMUX_HOME/.bashrc
   chown $TERMUX_USER:$TERMUX_USER $TERMUX_HOME/.bashrc
   rm -f $TERMUX_PREFIX/bin/ua $TERMUX_PREFIX/bin/updateall

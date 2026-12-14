@@ -1,5 +1,5 @@
 # phone-status config for the Moto G8 Power.
-# Deployed to /data/adb/glance/phone-status.toml by setup-motg8power.
+# Deployed to /data/adb/glance/phone-status.toml by setup-motog8power.
 # Everything not set here uses phone-status's built-in defaults.
 
 [server]

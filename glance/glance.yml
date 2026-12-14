@@ -1,5 +1,5 @@
 # Glance dashboard for the Moto G8 Power
-# Deployed to /data/adb/glance/glance.yml by setup-motg8power.
+# Deployed to /data/adb/glance/glance.yml by setup-motog8power.
 # Theme mirrors the "Blue Romantic" palette of rodvieirasilva.github.io.
 
 server:
@@ -143,9 +143,11 @@ pages:
             url: http://127.0.0.1:8089/stats
             template: |
               <div class="color-highlight">{{ .JSON.String "uback.running_text" }}</div>
+              {{ if .JSON.Bool "uback.running" }}
               <div class="color-base">{{ .JSON.String "uback.progress_text" }}</div>
               {{ with .JSON.String "uback.detail_text" }}<div class="color-base">{{ . }}</div>{{ end }}
-              <div class="color-base">last run {{ .JSON.String "uback.last_run_status" }}{{ with .JSON.Int "uback.last_run_ts" }} <span data-dynamic-relative-time="{{ . }}"></span> ago{{ end }}</div>
+              {{ end }}
+              <div class="color-base">last run {{ with .JSON.String "uback.last_run_status" }}{{ . }}{{ else }}never{{ end }}{{ with .JSON.Int "uback.last_run_ts" }} <span data-dynamic-relative-time="{{ . }}"></span> ago{{ end }}</div>
               <div class="color-base">last success {{ with .JSON.Int "uback.last_success_ts" }}<span data-dynamic-relative-time="{{ . }}"></span> ago{{ else }}never{{ end }}</div>
 
           - type: custom-api

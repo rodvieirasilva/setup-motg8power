@@ -3,7 +3,7 @@
 # then report failure (expired token, network, stale backup) to WhatsApp via
 # waxum.
 #
-# Installed by setup-motg8power as /data/adb/mailbackup/bin/mail-sync.sh and
+# Installed by setup-motog8power as /data/adb/mailbackup/bin/mail-sync.sh and
 # run from cron every 15 minutes. The archive lives in root-only
 # /data/adb/mailbackup so UBack (a root backup app) can back it up, so this
 # script runs as root - Termux cron starts it through su.

@@ -1,11 +1,11 @@
 SHELL=/data/data/com.termux/files/usr/bin/bash
 PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
-# BEGIN setup-motg8power mail
-# Mail backup every 15 minutes (setup-motg8power). The archive lives in
+# BEGIN setup-motog8power mail
+# Mail backup every 15 minutes (setup-motog8power). The archive lives in
 # root-only /data/adb/mailbackup, so the job runs the sync as root; the script
 # holds a lock, so a long sync is never run twice at the same time.
 */15 * * * * su -c /data/adb/mailbackup/run-mail-sync.sh >> /data/data/com.termux/files/home/mailbackup/state/cron.log 2>&1
 # Hardlink-dedupe the archive once a day (waits for the sync lock). Gmail stores
 # the same message once per label folder; fclones keeps one inode for all.
 30 4 * * * su -c /data/adb/mailbackup/bin/mail-dedupe.sh >> /data/data/com.termux/files/home/mailbackup/state/cron.log 2>&1
-# END setup-motg8power mail
+# END setup-motog8power mail

@@ -28,7 +28,7 @@ VERSION_FILE="$REPO_ROOT/.build/waxum-android/VERSION"
 [[ -f "$VERSION_FILE" ]] && adb_dev push "$VERSION_FILE" /data/local/tmp/waxum-version >/dev/null
 
 cat >"$TMP/waxum.env" <<EOF
-# waxum on the Moto G8 Power (managed by setup-motg8power)
+# waxum on the Moto G8 Power (managed by setup-motog8power)
 PORT=$PORT
 DATABASE_URL=sqlite://$WAXUM_DIR/waxum.db
 WHATSAPP_STORAGE_PATH=$WAXUM_DIR/whatsapp_sessions
@@ -51,7 +51,7 @@ log "installed $WAXUM_DIR (binary + .env)"
 
 cat >"$TMP/91-waxum.sh" <<EOF
 #!/system/bin/sh
-# Start waxum (WhatsApp API gateway) - installed by setup-motg8power
+# Start waxum (WhatsApp API gateway) - installed by setup-motog8power
 # A reboot leaves the instance lock behind with a pid from the previous boot
 # (which can be reused), so a lock older than this boot is stale: drop it.
 lock=$WAXUM_DIR/whatsapp_sessions/.waxum.lock

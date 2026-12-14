@@ -10,7 +10,7 @@ Restore instead of compiling:
 ```sh
 cd /data/adb/telegram-mcp
 HOME=$PWD uv sync --python $PREFIX/bin/python3 \
-  --find-links /path/to/setup-motg8power/artifacts/telegram-mcp/wheels
+  --find-links /path/to/setup-motog8power/artifacts/telegram-mcp/wheels
 ```
 
 They are tied to CPython 3.13, aarch64 Android and API 30: useful for this

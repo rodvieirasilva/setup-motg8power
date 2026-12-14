@@ -1,4 +1,4 @@
-# setup-motg8power
+# setup-motog8power
 
 Turning a rooted **Motorola Moto G8 Power** into a home lab server.
 

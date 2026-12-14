@@ -63,7 +63,7 @@ fi
 
 cat >"$TMP/89-glance.sh" <<EOF
 #!/system/bin/sh
-# Start the Glance dashboard + phone-status (installed by setup-motg8power)
+# Start the Glance dashboard + phone-status (installed by setup-motog8power)
 sleep 10
 cd $GLANCE_DIR
 # Go needs the Android CA store for https (GitHub release checks).

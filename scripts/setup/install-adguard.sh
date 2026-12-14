@@ -32,7 +32,7 @@ adb_root "mkdir -p $AGH_DIR
 # Boot script (runs as root from Magisk, before/after unlock does not matter).
 cat >"$TMP/96-adguardhome.sh" <<EOF
 #!/system/bin/sh
-# Start AdGuard Home (installed by setup-motg8power)
+# Start AdGuard Home (installed by setup-motog8power)
 sleep 10
 cd $AGH_DIR
 export SSL_CERT_DIR=/system/etc/security/cacerts

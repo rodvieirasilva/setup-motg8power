@@ -37,7 +37,7 @@ adb_root "mkdir -p $TS_DIR
 
 cat >"$TMP/90-tailscale.sh" <<EOF
 #!/system/bin/sh
-# Start tailscaled (installed by setup-motg8power)
+# Start tailscaled (installed by setup-motog8power)
 sleep 8
 $TS_DIR/tailscaled --tun=tailscale0 \\
   --state=$TS_DIR/tailscaled.state \\

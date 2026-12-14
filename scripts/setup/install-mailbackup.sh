@@ -196,7 +196,7 @@ termux "pkg install -y cronie >/dev/null 2>&1 || true"
 # shellcheck disable=SC2016
 termux 'ct=$(mktemp)
   crontab -l 2>/dev/null |
-  sed -e "/# BEGIN setup-motg8power mail/,/# END setup-motg8power mail/d" \
+  sed -e "/# BEGIN setup-motog8power mail/,/# END setup-motog8power mail/d" \
       -e "/run-mail-sync\.sh/d" \
       -e "/^# Mail backup every 15 minutes/d" \
       -e "/^# so a long sync/d" \
@@ -211,7 +211,7 @@ log "installing the cron boot script"
 termux "cat > $LEGACY_BASE/bin/start-cron.sh" <"$REPO_ROOT/scripts/phone/start-cron.sh"
 cat >"$TMP/90-mail-cron.sh" <<EOF
 #!/system/bin/sh
-# Start the mail backup cron after unlock (installed by setup-motg8power)
+# Start the mail backup cron after unlock (installed by setup-motog8power)
 while [ ! -d $TERMUX_HOME ]; do sleep 10; done
 # A reboot kills a running sync without its EXIT trap - drop the stale marker
 # so the dashboard does not claim a sync is running before the first tick.

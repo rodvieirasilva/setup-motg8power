@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Update everything on the phone. Installed by setup-motg8power.
+# Update everything on the phone. Installed by setup-motog8power.
 #
 # Run from Termux:   ua     (or: updateall)
 # From the host:     adb shell su u0_a278 /data/data/com.termux/files/home/bin/ua

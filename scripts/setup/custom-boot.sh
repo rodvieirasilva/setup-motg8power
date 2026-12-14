@@ -183,7 +183,7 @@ name=RJ romantic boot theme
 version=1.0.0
 versionCode=1
 author=rvs
-description=RJ romantic boot logo, boot animation and framework strings (setup-motg8power)
+description=RJ romantic boot logo, boot animation and framework strings (setup-motog8power)
 EOF
 }
 

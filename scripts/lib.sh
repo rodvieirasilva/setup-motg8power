@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared helpers for the setup-motg8power scripts.
+# Shared helpers for the setup-motog8power scripts.
 # Source this file, do not execute it directly.
 
 set -euo pipefail

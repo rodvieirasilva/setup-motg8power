@@ -90,7 +90,7 @@ log "root sshd files installed in $ADB_SSHD"
 
 cat >"$TMP/sshd_config" <<EOF
 # Root sshd running from /data/adb - available before unlock
-# Installed by setup-motg8power
+# Installed by setup-motog8power
 Port $ROOT_SSH_PORT
 HostKey $ADB_SSHD/etc/ssh_host_ed25519_key
 AuthorizedKeysFile $ADB_SSHD/authorized_keys
@@ -108,7 +108,7 @@ adb_root "cp /data/local/tmp/sshd_config $ADB_SSHD/etc/sshd_config
 
 cat >"$TMP/97-root-sshd.sh" <<EOF
 #!/system/bin/sh
-# Root sshd from /data/adb - works before unlock (installed by setup-motg8power)
+# Root sshd from /data/adb - works before unlock (installed by setup-motog8power)
 sleep 5
 export LD_LIBRARY_PATH=$ADB_SSHD/lib
 $ADB_SSHD/bin/sshd -f $ADB_SSHD/etc/sshd_config -E $ADB_SSHD/sshd.log
@@ -156,7 +156,7 @@ log "installed $TERMUX_HOME/.termux/start-sshd.sh"
 
 cat >"$TMP/10-android.conf" <<EOF
 # Android: /data and /data/data are group-writable, so sshd strict mode
-# would always reject authorized_keys (installed by setup-motg8power)
+# would always reject authorized_keys (installed by setup-motog8power)
 StrictModes no
 PasswordAuthentication yes
 Port $SSH_PORT
@@ -214,7 +214,7 @@ fi
 cat >"$TMP/98-sshd.sh" <<EOF
 #!/system/bin/sh
 # Start Termux sshd after the user unlocks the phone (CE storage).
-# Installed by setup-motg8power
+# Installed by setup-motog8power
 while [ ! -d $TERMUX_HOME ]; do sleep 10; done
 /system/xbin/su $TERMUX_USER $TERMUX_HOME/.termux/start-sshd.sh > /data/local/tmp/sshd-boot.log 2>&1
 EOF

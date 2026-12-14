@@ -46,7 +46,7 @@ if [[ "$PERSIST" -eq 1 ]]; then
 	local_script="$(mktemp)"
 	cat >"$local_script" <<EOF
 #!/system/bin/sh
-# Keep adb on a fixed TCP port (installed by setup-motg8power)
+# Keep adb on a fixed TCP port (installed by setup-motog8power)
 setprop service.adb.tcp.port $PORT
 setprop ctl.restart adbd
 EOF

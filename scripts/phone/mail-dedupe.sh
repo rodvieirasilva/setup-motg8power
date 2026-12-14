@@ -10,7 +10,7 @@
 # mbsync never rewrites a message in place (it creates, renames and deletes
 # names), so sharing inodes is safe; deleting one name leaves the others.
 #
-# Installed by setup-motg8power as /data/adb/mailbackup/bin/mail-dedupe.sh and
+# Installed by setup-motog8power as /data/adb/mailbackup/bin/mail-dedupe.sh and
 # run daily from cron as root (su), after waiting for the mail-sync lock.
 #
 # Environment: MAILBACKUP_BASE, DRY_RUN=1 (report only), FCLONES_THREADS.

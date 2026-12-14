@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Send one message to the homelab WhatsApp group through waxum.
 #
-# Installed by setup-motg8power as <mailbackup>/bin/alert-send.sh.
+# Installed by setup-motog8power as <mailbackup>/bin/alert-send.sh.
 # Used by mail-sync.sh when the backup fails.
 #
 # Environment: WAXUM_URL (default http://127.0.0.1:$WAXUM_PORT), WAXUM_SESSION
