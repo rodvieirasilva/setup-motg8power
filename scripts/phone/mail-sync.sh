@@ -97,6 +97,12 @@ if ! flock -n 9; then
 	log "recovered the lock from an orphaned sync"
 fi
 
+# Publish that a sync is in progress, with its start time. phone-status shows
+# it on the dashboard as mail.running_text / mail.running_since_text, and the
+# file is removed when this run ends (any exit path).
+printf '%s %s\n' "$(date +%s)" "$(date '+%Y-%m-%d %H:%M:%S')" >"$STATE/running-since"
+trap 'rm -f "$STATE/running-since"' EXIT
+
 # --- sync -------------------------------------------------------------------
 # Previous success time - read before this run can overwrite it.
 prev_success="$(cat "$STATE/last-success" 2>/dev/null || echo 0)"
