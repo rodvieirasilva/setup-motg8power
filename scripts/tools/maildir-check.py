@@ -122,7 +122,6 @@ def main():
             stats["unreadable"] += 1
             problems.append(f"{path}: {exc}")
             continue
-        inodes.setdefault((st.st_dev, st.st_ino), []).append((path, head))
         problem = header_problem(head)
         if problem == "no header/body separator":
             stats["not_mail"] += 1
@@ -132,6 +131,10 @@ def main():
             stats["bad_header"] += 1
             problems.append(f"{path}: {problem}")
             continue
+        # Only shared inodes are kept, and only their Message-ID - keeping
+        # the whole header of every file would cost hundreds of MB.
+        if args.links and st.st_nlink > 1:
+            inodes.setdefault((st.st_dev, st.st_ino), []).append((path, message_id(head)))
         if not NAME_RE.search(os.path.basename(path)):
             stats["bad_name"] += 1
         if not message_id(head):
@@ -143,8 +146,7 @@ def main():
         for names in inodes.values():
             if len(names) < 2:
                 continue
-            ids = {message_id(head) for _, head in names}
-            if len(ids) > 1:
+            if len({mid for _, mid in names}) > 1:
                 bad_links += 1
                 problems.append(f"linked names disagree: {names[0][0]}")
 
