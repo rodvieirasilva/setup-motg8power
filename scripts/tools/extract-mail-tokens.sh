@@ -24,9 +24,19 @@ MODE=auto
 SOURCE=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-	--container) MODE=container; [[ -n "${2:-}" ]] && { SOURCE="$2"; shift; } ;;
-	--profile) MODE=profile; SOURCE="${2:?--profile needs a directory}"; shift ;;
-	-h | --help) sed -n '2,20p' "$0"; exit 0 ;;
+	--container)
+		MODE=container
+		[[ -n "${2:-}" ]] && {
+			SOURCE="$2"; shift
+		}
+		;;
+	--profile)
+		MODE=profile
+		SOURCE="${2:?--profile needs a directory}"; shift
+		;;
+	-h | --help)
+		sed -n '2,20p' "$0"; exit 0
+		;;
 	*) die "unknown option: $1" ;;
 	esac
 	shift
@@ -120,7 +130,7 @@ declare -A HOST_OF USER_OF
 while IFS= read -r line; do
 	[[ "$line" =~ mail\.server\.(server[0-9]+)\.(hostname|userName)\",\ \"(.*)\"\; ]] || continue
 	server="${BASH_REMATCH[1]}" field="${BASH_REMATCH[2]}" value="${BASH_REMATCH[3]}"
-	if [[ "$field" == hostname ]]; then HOST_OF[$server]="$value"; else USER_OF[$server]="$value"; fi
+	if [[ "$field" == hostname ]]; then HOST_OF["$server"]="$value"; else USER_OF["$server"]="$value"; fi
 done <"$WORK/prefs.js"
 
 PROVIDER_OF=()
@@ -128,9 +138,9 @@ for server in "${!USER_OF[@]}"; do
 	user="${USER_OF[$server]}" host="${HOST_OF[$server]:-}"
 	[[ "$user" == nobody || "$host" == "Local Folders" ]] && continue
 	case "$host" in
-	imap.gmail.com | mail.google.com) PROVIDER_OF[$user]=google ;;
-	outlook.office365.com | imap-mail.outlook.com) PROVIDER_OF[$user]=microsoft ;;
-	*) PROVIDER_OF[$user]=unknown ;;
+	imap.gmail.com | mail.google.com) PROVIDER_OF["$user"]=google ;;
+	outlook.office365.com | imap-mail.outlook.com) PROVIDER_OF["$user"]=microsoft ;;
+	*) PROVIDER_OF["$user"]=unknown ;;
 	esac
 done
 
@@ -155,7 +165,9 @@ while IFS= read -r line; do
 		case "$issuer" in
 		*accounts.google.com) provider=google ;;
 		*login.microsoftonline.com) provider=microsoft ;;
-		*) warn "no provider for $user"; continue ;;
+		*)
+			warn "no provider for $user"; continue
+			;;
 		esac
 	fi
 	case "$provider" in

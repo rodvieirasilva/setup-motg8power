@@ -1,0 +1,100 @@
+# Caddy on the Moto G8 Power
+# Deployed to /data/adb/caddy/Caddyfile by scripts/setup/install-caddy.sh
+#
+# dns.home.arpa   -> AdGuard Home web UI (127.0.0.1:3000) on both 80 and 443
+# caddy.home.arpa -> Caddy admin API (127.0.0.1:2019)
+# proxy.home.arpa -> main homelab host (reverse proxy there)
+#
+# 443 uses Caddy's internal CA (self-signed) - install the root CA from
+# /data/adb/caddy/data/caddy/pki/authorities/local/root.crt on clients that
+# should trust it.
+
+{
+	admin 127.0.0.1:2019 {
+		origins caddy.home.arpa
+	}
+	http_port 80
+	https_port 443
+}
+
+dns.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:3000
+}
+
+http://dns.home.arpa {
+	reverse_proxy 127.0.0.1:3000
+}
+
+caddy.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:2019
+}
+
+http://caddy.home.arpa {
+	reverse_proxy 127.0.0.1:2019
+}
+
+proxy.home.arpa {
+	tls internal
+	reverse_proxy 192.168.15.18:80
+}
+
+http://proxy.home.arpa {
+	reverse_proxy 192.168.15.18:80
+}
+
+waha.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:3080
+}
+
+http://waha.home.arpa {
+	reverse_proxy 127.0.0.1:3080
+}
+
+telegram.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:8765
+}
+
+http://telegram.home.arpa {
+	reverse_proxy 127.0.0.1:8765
+}
+
+mymessages.home.arpa, mymessages.local, msg.home.arpa, msg.local {
+	tls internal
+	reverse_proxy http://192.168.15.18:8765
+}
+
+http://mymessages.home.arpa, http://mymessages.local, http://msg.home.arpa, http://msg.local {
+	reverse_proxy http://192.168.15.18:8765
+}
+
+waxum.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:3451
+}
+
+http://waxum.home.arpa {
+	reverse_proxy 127.0.0.1:3451
+}
+
+home.arpa, motog8power.home.arpa, local.home.arpa, lab.home.arpa, rj.home.lab {
+	tls internal
+	handle /update* {
+		reverse_proxy 127.0.0.1:8089
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8085
+	}
+}
+
+http://home.arpa, http://motog8power.home.arpa, http://local.home.arpa, http://lab.home.arpa, http://rj.home.lab {
+	handle /update* {
+		reverse_proxy 127.0.0.1:8089
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8085
+	}
+}

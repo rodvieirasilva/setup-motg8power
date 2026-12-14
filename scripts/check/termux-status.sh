@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Check Termux on the phone: installed packages, boot startup, and sshd.
 
-source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/../lib.sh"
 
 connect
 

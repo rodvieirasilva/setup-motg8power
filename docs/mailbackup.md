@@ -61,15 +61,18 @@ No usable prebuilt binary exists for Termux:
 - Termux's `libsasl` has no XOAUTH2 plugin
 
 So `mise run mbsync-install` compiles `cyrus-sasl-xoauth2` and isync (with
-`--with-sasl`) on the phone, applying `patches/isync-android.patch` for
-Android/bionic (`%n` format strings abort the process on Android).
+`--with-sasl`) on the phone. The Android/bionic fix (`%n` format strings abort
+the process on Android) lives in the isync fork:
+[rodvieirasilva/isync](https://github.com/rodvieirasilva/isync), branch
+`android`.
 
 ## Updates
 
 `mise run up` checks mbsync on the phone against the repo submodule and
 rebuilds only when they differ (see `scripts/check/status-mailbackup.sh
---update-check`). The submodule points at `rodvieirasilva/isync` when the
-Android patch has been pushed there; otherwise the upstream SourceForge repo.
+--update-check`). The submodule points at the fork
+`rodvieirasilva/isync` (branch `android`, upstream plus the Android fix);
+`cyrus-sasl-xoauth2` is unmodified upstream.
 
 ## Failure alerts
 

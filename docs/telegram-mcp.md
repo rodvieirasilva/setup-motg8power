@@ -1,0 +1,84 @@
+# Telegram MCP
+
+The Telegram MCP server ([chigwell/telegram-mcp](https://github.com/chigwell/telegram-mcp))
+runs in Termux on the phone and exposes a Telegram bot (or account) to MCP
+clients over HTTP.
+
+| | |
+| --- | --- |
+| Phone service | `~/telegram-mcp` (Termux), started by `/data/adb/service.d/93-telegram-mcp.sh` |
+| Run script | `~/telegram-mcp/run.sh` (`uv run telegram-mcp --transport http`) |
+| Listen | `127.0.0.1:8765` (`/mcp`), proxied by Caddy as `telegram.home.arpa` |
+| Auth | `Authorization: Bearer $TELEGRAM_MCP_HTTP_TOKEN` (`.env`) |
+| Account | bot `@sfvshomebot` - session in `.env` as `TELEGRAM_SESSION_STRING` |
+
+Usage details for agents live in the `telegram` MCP tools themselves (and in
+ai-utils' `skills/telegram-mcp`). This doc covers the setup.
+
+## Install (Termux)
+
+```sh
+pkg install -y python git
+git clone https://github.com/chigwell/telegram-mcp.git ~/telegram-mcp
+cd ~/telegram-mcp
+uv sync --python $PREFIX/bin/python3
+```
+
+Gotchas on Termux:
+
+- `uv` must be told to use the system python (`--python $PREFIX/bin/python3`),
+  otherwise it tries to download its own CPython build.
+- Rust dependencies (`rpds-py`, `pydantic-core`, ...) build from source and need
+  `ANDROID_API_LEVEL=30` plus the Termux `rust` package.
+- Pillow needs `libjpeg-turbo libtiff libwebp freetype libimagequant littlecms zlib openjpeg xz-utils libxcb pkg-config`.
+
+## Bot session
+
+`telegram-mcp-generate-session` is made for user accounts and fails with bot
+tokens. Generate the bot session with Telethon instead (script:
+`scripts/phone/telegram-bot-session.py` in this repo):
+
+```sh
+cd ~/telegram-mcp
+TELEGRAM_API_ID=... TELEGRAM_API_HASH=... TELEGRAM_BOT_TOKEN=... \
+  uv run python ~/bin/telegram-bot-session.py
+```
+
+Store the printed `1A...` string in `.env` as `TELEGRAM_SESSION_STRING` (secret).
+
+## Env
+
+Host secrets (tokens, API hash, session, SSH/UI passwords) live in
+`~/.credentials`, loaded by `scripts/lib.sh`; non-secret settings (IPs, ports,
+usernames) stay in this repo's `.env`. The phone keeps its own
+`~/telegram-mcp/.env` at runtime.
+
+```sh
+# ~/.credentials
+export TELEGRAM_API_HASH=...
+export TELEGRAM_BOT_TOKEN=...          # secret
+export TELEGRAM_SESSION_STRING=...     # secret
+export TELEGRAM_MCP_HTTP_TOKEN=...     # secret, clients use it as bearer token
+export TELEGRAM_OWNER_CHAT_ID=...      # owner chat id (personal, not a secret)
+
+# .env
+TELEGRAM_API_ID=...
+TELEGRAM_BOT_NAME=sfvshomebot
+TELEGRAM_MCP_PORT=8765
+MCP_ALLOWED_HOSTS=telegram.home.arpa,192.168.15.188,localhost,127.0.0.1
+```
+
+## Clients
+
+```sh
+# OpenCode
+opencode mcp add telegram --global --url http://telegram.home.arpa/mcp \
+  --header "Authorization=Bearer $TELEGRAM_MCP_HTTP_TOKEN"
+
+# Antigravity (agy)
+agy mcp add --header "Authorization: Bearer $TELEGRAM_MCP_HTTP_TOKEN" \
+  telegram http://telegram.home.arpa/mcp
+```
+
+Both are add-or-replace by name - no duplicates, other MCP servers untouched.
+`~/dev/ai-utils/scripts/install-mcp-telegram.sh` runs both.

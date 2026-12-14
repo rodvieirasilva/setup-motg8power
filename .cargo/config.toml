@@ -1,0 +1,10 @@
+# Keep Rust build artifacts small: no incremental cache, no debug info.
+# See ai-utils AGENTS.md ("Rust build hygiene").
+[env]
+CARGO_INCREMENTAL = "0"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+debug = 0

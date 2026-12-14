@@ -5,7 +5,7 @@
 # XOAUTH2 plugin, so both are compiled from source on the phone:
 #
 #   - cyrus-sasl-xoauth2 -> $PREFIX/lib/sasl2/libxoauth2.so (submodules/cyrus-sasl-xoauth2)
-#   - isync             -> ~/.local/bin/mbsync (submodules/isync + patches/isync-android.patch)
+#   - isync             -> ~/.local/bin/mbsync (submodules/isync, the Android patch lives in the fork)
 #
 # Usage: scripts/setup/install-mbsync.sh
 
@@ -15,7 +15,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
 ISYNC_SRC="$REPO_ROOT/submodules/isync"
 XOAUTH2_SRC="$REPO_ROOT/submodules/cyrus-sasl-xoauth2"
-PATCH_FILE="$REPO_ROOT/patches/isync-android.patch"
 PHONE_SRC="$TERMUX_HOME/src"
 PHONE_ISYNC="$PHONE_SRC/isync-build"
 PHONE_MBSYNC="$TERMUX_HOME/.local/bin/mbsync"
@@ -64,10 +63,6 @@ log "copying isync ($(git -C "$ISYNC_SRC" describe --tags 2>/dev/null || echo su
 # so autogen.sh (AC_INIT reads it) works on the copied tree.
 isync_version="$(git -C "$ISYNC_SRC" describe --tags --always 2>/dev/null | sed 's/^v//' || echo unknown)"
 tar -C "$ISYNC_SRC" -czf - . | termux "rm -rf $PHONE_ISYNC && mkdir -p $PHONE_ISYNC && tar -C $PHONE_ISYNC -xzf - && printf '%s\n' '$isync_version' > $PHONE_ISYNC/VERSION"
-
-log "applying patches/isync-android.patch"
-termux "cat > $PHONE_ISYNC/isync-android.patch" <"$PATCH_FILE"
-termux "cd $PHONE_ISYNC && patch -p1 --forward < isync-android.patch"
 
 # version.sh regenerates VERSION from git - on the phone copy (no .git) it
 # would empty it, and configure.ac calls it from AC_INIT. Pin it instead.

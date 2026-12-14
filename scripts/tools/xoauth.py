@@ -50,11 +50,7 @@ def save(accounts):
 def access(email, force=False):
     accounts = load()
     data = accounts[email]
-    if (
-        not force
-        and data.get("access_token")
-        and data.get("expires_at", 0) - 120 > time.time()
-    ):
+    if not force and data.get("access_token") and data.get("expires_at", 0) - 120 > time.time():
         return data["access_token"]
     form = {
         "client_id": data["client_id"],
@@ -75,8 +71,8 @@ def access(email, force=False):
             body = json.load(resp)
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")
-        sys.stderr.write("token refresh failed for %s: %s %s\n" % (email, exc.code, detail))
-        raise SystemExit(1)
+        sys.stderr.write(f"token refresh failed for {email}: {exc.code} {detail}\n")
+        raise SystemExit(1) from exc
     data["access_token"] = body["access_token"]
     data["expires_at"] = time.time() + int(body.get("expires_in", 3600))
     if body.get("refresh_token"):

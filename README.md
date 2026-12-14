@@ -2,14 +2,17 @@
 
 Turning a rooted **Motorola Moto G8 Power** into a home lab server.
 
-| | |
-| --- | --- |
-| Phone | moto g(8) power (`sofiar`), Snapdragon 665, 6 cores, 4 GB RAM |
-| OS | Android 11 (SDK 30), Magisk 31.1 |
-| Storage | 49 GB on `/data`, 38 GB free |
-| Network | `192.168.15.188` (Wi-Fi) |
-| adb | `192.168.15.188:5555` (fixed port) |
-| SSH | `ssh -p 22 root@192.168.15.188` (from boot) / `ssh -p 8022 rvs@192.168.15.188` (after unlock) |
+|           |                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------- |
+| Phone     | moto g(8) power (`sofiar`), Snapdragon 665, 6 cores, 4 GB RAM                                 |
+| OS        | Android 11 (SDK 30), Magisk 31.1                                                              |
+| Storage   | 49 GB on `/data`, 38 GB free                                                                  |
+| Network   | `192.168.15.188` (Wi-Fi)                                                                      |
+| adb       | `192.168.15.188:5555` (fixed port)                                                            |
+| SSH       | `ssh -p 22 root@192.168.15.188` (from boot) / `ssh -p 8022 rvs@192.168.15.188` (after unlock) |
+| DNS       | AdGuard Home on `192.168.15.188:53`, web UI on `:3000`                                        |
+| Web       | `http(s)://dns.home.arpa` -> AdGuard UI via Caddy (`:80`/`:443`)                              |
+| Tailscale | `motog8power` on your tailnet (mesh VPN, no open ports)                                       |
 
 Details are in [docs/device-info.md](docs/device-info.md), regenerated from the phone with `mise run info`.
 
@@ -84,25 +87,125 @@ su                                 # inside the 8022 session: root (Magisk allow
 
 Check the status from the computer with `mise run termux`.
 
+## DNS (AdGuard Home)
+
+AdGuard Home runs on the phone as root from `/data/adb/adguardhome`:
+
+- DNS on port **53** (UDP+TCP) - the default port, so the router accepts it
+- Web UI on port **3000** (`MOTOG8POWER_DNS_UI_*` in `.env`)
+- Upstreams: Cloudflare and Google over DoH, DNSSEC on
+- Encrypted DNS for clients: DoH on `:8443`, DoT/DoQ on `:853` (self-signed
+  cert in `/data/adb/adguardhome/tls`, enabled with `configure-adguard.sh --tls`)
+- Custom records: `dns-rewrites.conf` - `domain<TAB>answer`, `${VAR}` expanded
+  from `.env`, wildcards supported (`*.local`), exact names win. AdGuard Home
+  has no authoritative zones (no SOA/NS) - this file replaces them.
+- Every device in the DHCP reservation table also gets `<name>.local` and
+  `<name>.home.arpa` records; `vivo`/`router` point to the gateway
+- Starts at boot from `/data/adb/service.d/96-adguardhome.sh`
+- Go needs a CA bundle on Android: `SSL_CERT_DIR=/system/etc/security/cacerts`
+
+All configuration lives in code here - no UI changes needed:
+
+| Script                                               | Purpose                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------- |
+| `scripts/install-adguard.sh`                         | install/update the binary, first-run setup, boot script     |
+| `scripts/configure-adguard.sh`                       | upstreams, DNSSEC, optional `--tls` for the UI              |
+| `scripts/dns_rewrites.py`                            | sync `dns-rewrites.conf` (custom records) into AdGuard Home |
+| `scripts/configure-dhcp.sh` + `scripts/dhcp_sync.py` | AdGuard Home DHCP synced from `dhcp-reservations.local`     |
+| `scripts/find-names.sh` + `scripts/find_names.py`    | discover device names and update the reservation table      |
+| `scripts/test-dns.sh`                                | resolve checks against the phone                            |
+| `scripts/test-router-dns.sh`                         | check which DNS the router hands out via DHCP               |
+| `scripts/status-adguard.sh`                          | process/ports/version/rewrites                              |
+
+### DHCP
+
+To turn off the router's DHCP without devices changing IPs, AdGuard Home can
+serve DHCP instead. `dhcp-reservations.local` (gitignored - it contains MAC
+addresses) is the **single source of truth**:
+
+```text
+dhcp-reservations.local          name<TAB>MAC<TAB>IP
+   |  mise run find-names        fills placeholder names (device-<n>)
+   |                            from DHCP hostnames, HTTP titles, port hints
+   |  mise run dhcp-config       syncs the table into AdGuard Home DHCP
+   v
+AdGuard Home DHCP
+```
+
+The file supports comments (`#`), empty lines and space or tab separators.
+Edit it by hand or let `find-names` update it, then run `dhcp-config`.
+Enable the DHCP server with `./scripts/setup/configure-dhcp.sh --enable` after
+disabling the router's DHCP.
+
+## Web frontend (Caddy)
+
+Caddy runs on the phone on ports **80** and **443**:
+
+- `dns.home.arpa` -> AdGuard Home UI (`127.0.0.1:3000`), on both http and https
+- Config as code: `caddy/Caddyfile`, deployed by `mise run caddy-install`
+  (also validates the file and reinstalls the boot script)
+- HTTPS uses Caddy's internal CA - install
+  `/data/adb/caddy/data/caddy/pki/authorities/local/root.crt` on clients that
+  should trust it (otherwise the browser warns)
+- `mise run caddy-status` / `mise run caddy-test` check it
+
+Note: AdGuard Home's own DoH server moved to port **8443** so Caddy can own 443.
+
+### Server mode
+
+The screen lock was removed (Settings → Security → Screen lock → None) so
+Android auto-unlocks its encrypted storage at boot and both SSH servers start
+without human interaction. Trade-off: anyone with physical access to the phone
+can read its data - acceptable for a home lab server, not for a phone carried
+around.
+
 ## mise tasks
 
-| Task | What it does |
-| --- | --- |
-| `mise run connect` | Connect over adb, print model/Android version |
-| `mise run info` | Collect device details into `docs/device-info.md` |
-| `mise run adb-port` | Pin adb to port 5555 for this boot |
-| `mise run adb-port-persist` | Pin adb to port 5555 on every boot |
-| `mise run termux` | Check Termux boot startup and sshd status |
-| `mise run ssh` | Enable SSH (keys, password, starts at boot) |
-| `mise run gitleaks` | Scan the repo for secrets |
+| Task                        | What it does                                        |
+| --------------------------- | --------------------------------------------------- |
+| `mise run connect`          | Connect over adb, print model/Android version       |
+| `mise run info`             | Collect device details into `docs/device-info.md`   |
+| `mise run adb-port`         | Pin adb to port 5555 for this boot                  |
+| `mise run adb-port-persist` | Pin adb to port 5555 on every boot                  |
+| `mise run termux`           | Check Termux boot startup and sshd status           |
+| `mise run ssh`              | Enable SSH (keys, password, starts at boot)         |
+| `mise run dns-install`      | Install/update AdGuard Home                         |
+| `mise run dns-config`       | Apply DNS upstreams, DNSSEC and rewrites            |
+| `mise run dns-status`       | Check AdGuard Home on the phone                     |
+| `mise run dns-test`         | Test DNS resolution through the phone               |
+| `mise run dhcp-config`      | Sync AdGuard Home DHCP reservations                 |
+| `mise run find-names`       | Discover names for reserved devices                 |
+| `mise run caddy-install`    | Install/update Caddy and deploy the Caddyfile       |
+| `mise run caddy-status`     | Check Caddy on the phone                            |
+| `mise run caddy-test`       | Test `dns.home.arpa` on 80 and 443                  |
+| `mise run waxum-build`      | Cross-build waxum (static arm64) from the submodule |
+| `mise run waxum-install`    | Deploy waxum to the phone and start it              |
+| `mise run router-test`      | Check the DNS the router hands out                  |
+| `mise run up` (alias `u`)   | Update everything and run checks                    |
+| `mise run fmt`              | Format shell, python, markdown and yaml             |
+| `mise run lint`             | Lint shell, python, markdown and yaml               |
+| `mise run dupes`            | Find duplicated code (jscpd)                        |
+| `mise run qa`               | Lint everything and check for duplication           |
+| `mise run gitleaks`         | Scan the repo for secrets                           |
 
 ## Repo layout
 
 ```text
-scripts/            helper scripts used by the mise tasks
-docs/device-info.md generated details from the phone
+scripts/
+├── lib.sh        shared bash helpers (.env, adb, AdGuard API)
+├── setup/        install & configure steps (idempotent)
+├── check/        read-only status and info
+├── test/         assertions - exit non-zero on failure
+├── ops/          daily operations (up, wait, find-names)
+└── tools/        python helpers used by the bash scripts
+caddy/Caddyfile     web frontend config (dns.home.arpa -> AdGuard UI)
+dns-rewrites.conf   custom DNS records (domain -> answer)
+submodules/waxum   waxum source (git submodule, cross-built for the phone)
+docs/              setup notes (device info, telegram-mcp, waxum)
 .env.example        template for .env (real values live in .env, gitignored)
 mise.toml           tasks and tools
+ruff.toml           python lint/format rules
+.jscpd.json         duplication check config
 .gitleaks.toml      secret scanning config
-.github/workflows/  CI (gitleaks)
+.github/workflows/  CI (qa, gitleaks)
 ```
