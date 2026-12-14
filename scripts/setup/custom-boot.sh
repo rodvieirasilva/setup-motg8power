@@ -27,7 +27,6 @@ MODULE_DIR="/data/adb/modules/$MODULE_ID"
 BG=080F21     # background       hsl(222 62% 8%)
 FG=E8F0FF     # main text        hsl(217 100% 75%), lightened
 ACCENT=FF7A8A # accents          hsl(353 100% 74%)
-DIM=6E7FA8    # secondary text
 START_TEXT="RJ romantic theme…"
 
 DO_LOGO=0 DO_ANIM=0 DO_FRAMEWORK=0 DO_RESTORE=0 DO_STATUS=0
@@ -52,8 +51,6 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-
-font() { fc-match -f '%{file}' "$1"; }
 
 slot() {
 	local slot
@@ -111,34 +108,23 @@ write_logo() {
 
 build_boot_logo() {
 	require_cmd ffmpeg
-	require_cmd fc-match
-	local serif sans
-	serif="$(font 'Liberation Serif:italic')"
-	sans="$(font 'Liberation Sans')"
 	ffmpeg -v error -y \
 		-f lavfi -i "color=c=0x$BG:s=1080x2300" \
 		-loop 1 -i "$RJ_LOGO" \
 		-filter_complex "[1:v]scale=800:240,format=rgba[l];\
-[0:v][l]overlay=(W-w)/2:(H-h)/2-120[base];\
-[base]drawtext=fontfile=$serif:text='RJ romantic':fontcolor=0x$ACCENT:fontsize=76:x=(w-text_w)/2:y=(h/2)+180,\
-drawtext=fontfile=$sans:text='powered by android':fontcolor=0x$DIM:fontsize=38:x=(w-text_w)/2:y=2160" \
+[0:v][l]overlay=(W-w)/2:(H-h)/2-120" \
 		-frames:v 1 -f rawvideo -pix_fmt rgb24 "$WORK/boot_logo.rgb"
 }
 
 build_animation() {
 	require_cmd ffmpeg
 	require_cmd zip
-	local serif sans
-	serif="$(font 'Liberation Serif:italic')"
-	sans="$(font 'Liberation Sans')"
 	mkdir -p "$WORK/anim"
 	ffmpeg -v error -y \
 		-f lavfi -i "color=c=0x$BG:s=1080x2300" \
 		-loop 1 -i "$RJ_LOGO" \
 		-filter_complex "[1:v]scale=800:240,format=rgba[l];\
-[0:v][l]overlay=(W-w)/2:(H-h)/2-120[base];\
-[base]drawtext=fontfile=$serif:text='RJ romantic':fontcolor=0x$ACCENT:fontsize=76:x=(w-text_w)/2:y=(h/2)+180,\
-drawtext=fontfile=$sans:text='powered by android':fontcolor=0x$DIM:fontsize=38:x=(w-text_w)/2:y=2160" \
+[0:v][l]overlay=(W-w)/2:(H-h)/2-120" \
 		-frames:v 1 "$WORK/anim/base1.png"
 	ffmpeg -v error -y \
 		-f lavfi -i "color=c=0x$BG:s=1080x2300" \

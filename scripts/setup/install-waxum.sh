@@ -52,6 +52,12 @@ log "installed $WAXUM_DIR (binary + .env)"
 cat >"$TMP/91-waxum.sh" <<EOF
 #!/system/bin/sh
 # Start waxum (WhatsApp API gateway) - installed by setup-motg8power
+# A reboot leaves the instance lock behind with a pid from the previous boot
+# (which can be reused), so a lock older than this boot is stale: drop it.
+lock=$WAXUM_DIR/whatsapp_sessions/.waxum.lock
+btime=\$(grep btime /proc/stat | tr -dc 0-9)
+lmtime=\$(stat -c %Y \$lock 2>/dev/null || echo 0)
+[ "\$lmtime" -lt "\$btime" ] && rm -f \$lock
 sleep 12
 cd $WAXUM_DIR
 nohup $WAXUM_DIR/waxum >> $WAXUM_DIR/waxum.log 2>&1 &
