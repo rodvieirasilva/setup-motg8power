@@ -7,7 +7,7 @@ name = "motog8power"
 addr = "127.0.0.1:8089"
 # The on-phone updater installed by `mise run updater-install`, run as the
 # Termux user (same command the old phone-stats helper hardcoded).
-update_command = ["/data/data/com.termux/files/home/bin/update-all.sh"]
+update_command = ["/data/data/com.termux/files/usr/bin/bash", "/data/data/com.termux/files/home/bin/update-all.sh"]
 update_user = "u0_a278"
 update_log = "/data/adb/glance/update.log"
 

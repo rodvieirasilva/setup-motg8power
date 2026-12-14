@@ -87,11 +87,13 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
 fi
 
 # curl_gh wraps curl with the configured retries and an optional token.
+# POSIX on purpose: phone-status starts this through `su u0_a278`, which runs
+# it with Android's mksh (the shebang is bypassed) - no bash arrays.
 curl_gh() {
-	local auth=()
-	[ -f "$AUTH_CONF" ] && auth=(--config "$AUTH_CONF")
-	curl --retry "$RETRIES" --retry-delay "$RETRY_DELAY" --retry-all-errors \
-		--retry-max-time "$((RETRIES * (RETRY_DELAY + 10)))" "${auth[@]}" "$@"
+	set -- --retry "$RETRIES" --retry-delay "$RETRY_DELAY" --retry-all-errors \
+		--retry-max-time "$((RETRIES * (RETRY_DELAY + 10)))" "$@"
+	[ -f "$AUTH_CONF" ] && set -- --config "$AUTH_CONF" "$@"
+	curl "$@"
 }
 
 latest_tag() { # owner/repo -> vX.Y.Z
