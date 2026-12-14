@@ -55,7 +55,10 @@ waxum session `rodrigo`:
   follows the log as the run happens (`/update/log?offset=` chunks). Through
   Caddy, `/update*` goes to phone-status, so the tab is just `home.arpa/update/live`.
 
-Both are configured in `glance/phone-status.toml`.
+Both are configured in `glance/phone-status.toml`. Messages are signed with a
+sender tag (`[waxum] prefix`, default `@phone-status`) because the waxum
+session is shared with other services - the mail backup's alerts use
+`@mail` (`ALERT_PREFIX`).
 
 Times on the dashboard ("last success", "next run", "checked") are rendered by
 Glance's own JS from epoch timestamps (`data-dynamic-relative-time`), so they

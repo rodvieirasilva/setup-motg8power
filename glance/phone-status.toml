@@ -20,6 +20,8 @@ session = "rodrigo"
 group = "120363415340426189@g.us"
 command = "/status"
 command_match = "exact"
+# Other services share this waxum session: tag our messages.
+prefix = "@phone-status"
 # waxum does not push webhooks for messages sent through its own API, so the
 # group is also polled to catch a /status typed from the operator's account.
 poll_interval = "30s"

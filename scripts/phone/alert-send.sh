@@ -7,7 +7,8 @@
 # Environment: WAXUM_URL (default http://127.0.0.1:$WAXUM_PORT), WAXUM_SESSION
 # (default rodrigo), WAXUM_SUPERADMIN_TOKEN, MAIL_ALERT_GROUP
 # (default 120363415340426189@g.us - the homelab group used by phone-status),
-# MAILBACKUP_BASE (default ~/mailbackup).
+# MAILBACKUP_BASE (default ~/mailbackup), ALERT_PREFIX (default "@mail" -
+# the sender tag, since several services share the waxum session).
 
 set -u
 
@@ -35,6 +36,9 @@ text="${1:-}"
 	echo "usage: alert-send.sh MESSAGE" >&2
 	exit 2
 }
+# Several services share the waxum session: sign the message with its sender.
+PREFIX="${ALERT_PREFIX:-@mail}"
+[ -n "$PREFIX" ] && text="$PREFIX $text"
 
 # JSON-encode the text without depending on jq
 json_text="$(printf '%s' "$text" | python -c 'import json,sys; print(json.dumps(sys.stdin.read()))')"
