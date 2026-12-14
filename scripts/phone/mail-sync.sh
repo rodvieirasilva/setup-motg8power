@@ -19,7 +19,9 @@
 # Environment: MAILBACKUP_BASE (default ~/mailbackup),
 # MAIL_ALERT_COOLDOWN (default 6h), MAIL_STALE_AFTER (default 6h),
 # MAIL_SYNC_TIMEOUT (default 50m, split evenly across accounts - cron runs
-# every 15m and flock skips the overlapping runs).
+# every 15m and flock skips the overlapping runs). A pass that hits the
+# per-account timeout is reported as "partial", not as a failure: the next run
+# continues it.
 
 set -u
 set -o pipefail
@@ -133,6 +135,7 @@ trap 'rm -f "$STATE/running-since"' EXIT
 # Previous success time - read before this run can overwrite it.
 prev_success="$(cat "$STATE/last-success" 2>/dev/null || echo 0)"
 failed=""
+timed_out=""
 
 run_mbsync() {
 	local acc rc=0 r
@@ -160,7 +163,7 @@ tail -n 20 "$STATE/mbsync.out" >>"$LOG"
 
 if [ "$rc" -ne 0 ]; then
 	if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-		failed="timed out (${PER_ACCOUNT}s per account)"
+		timed_out="${PER_ACCOUNT}s per account"
 	else
 		failed="$(grep -E 'Error|error|failed|invalid_grant|expired' "$STATE/mbsync.out" | head -n 3 | tr '\n' ' ')"
 		[ -n "$failed" ] || failed="mbsync exit $rc"
@@ -193,6 +196,15 @@ if [ -n "$failed" ] || [ -n "$token_errors" ]; then
 	printf 'failed %s\n%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$msg" >"$STATUS"
 	alert "$msg" || true
 	exit 1
+fi
+
+# A timeout only means the per-account slice was not enough for this pass - the
+# next run continues where this one stopped. Report it as partial, not failed.
+if [ -n "$timed_out" ]; then
+	printf 'partial %s\nsync timed out (%s) - it continues on the next run\n' \
+		"$(date '+%Y-%m-%d %H:%M:%S')" "$timed_out" >"$STATUS"
+	log "sync partial - timed out after $timed_out, continues on the next run"
+	exit 0
 fi
 
 count="$(find "$BASE/Maildir" -type f -path '*/cur/*' 2>/dev/null | wc -l)"
