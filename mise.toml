@@ -127,6 +127,14 @@ run = "./scripts/test/test-mail-sync.sh"
 description = "Test the hardlink dedupe wrapper with a stub fclones"
 run = "./scripts/test/test-mail-dedupe.sh"
 
+[tasks.mail-check]
+description = "Validate the mail archive on the phone (readable, mail-like)"
+run = "./scripts/check/check-mail-archive.sh"
+
+[tasks.test-maildir-check]
+description = "Test the Maildir validator on a sandbox"
+run = "./scripts/test/test-maildir-check.sh"
+
 [tasks.up]
 description = "Update everything: repo, DNS binary/config, then run checks"
 alias = "u"
