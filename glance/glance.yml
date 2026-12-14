@@ -144,8 +144,9 @@ pages:
             template: |
               <div class="color-highlight">{{ .JSON.String "uback.running_text" }}</div>
               <div class="color-base">{{ .JSON.String "uback.progress_text" }}</div>
-              <div class="color-base">{{ .JSON.String "uback.detail_text" }}</div>
+              {{ with .JSON.String "uback.detail_text" }}<div class="color-base">{{ . }}</div>{{ end }}
               <div class="color-base">{{ .JSON.String "uback.last_run_text" }}</div>
+              <div class="color-base">last success: {{ .JSON.String "uback.last_success_text" }}</div>
 
           - type: custom-api
             title: Updates
