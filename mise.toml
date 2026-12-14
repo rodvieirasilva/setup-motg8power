@@ -135,6 +135,10 @@ run = "./scripts/check/check-mail-archive.sh"
 description = "Test the Maildir validator on a sandbox"
 run = "./scripts/test/test-maildir-check.sh"
 
+[tasks.mail-nas]
+description = "Verify the mail archive on the NAS against the phone"
+run = "./scripts/check/check-nas-mail.sh"
+
 [tasks.up]
 description = "Update everything: repo, DNS binary/config, then run checks"
 alias = "u"
