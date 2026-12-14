@@ -192,6 +192,9 @@ cat >"$TMP/90-mail-cron.sh" <<EOF
 #!/system/bin/sh
 # Start the mail backup cron after unlock (installed by setup-motg8power)
 while [ ! -d $TERMUX_HOME ]; do sleep 10; done
+# A reboot kills a running sync without its EXIT trap - drop the stale marker
+# so the dashboard does not claim a sync is running before the first tick.
+rm -f $PHONE_BASE/state/running-since
 /system/xbin/su $TERMUX_USER $LEGACY_BASE/bin/start-cron.sh >> /data/local/tmp/mail-cron-boot.log 2>&1 &
 EOF
 adb_dev push "$TMP/90-mail-cron.sh" /data/local/tmp/90-mail-cron.sh >/dev/null

@@ -6,7 +6,11 @@
 #   ./scripts/ops/wait-for-phone.sh --timeout 240
 #
 # Checks, in order: network -> adb -> root ssh (22) -> termux ssh (8022) ->
-# DNS (53) -> DoH (8443) -> Caddy (80).
+# DNS (53) -> DoH (8443) -> Caddy (80) -> AdGuard UI (3000) -> Glance (8085) ->
+# waxum (3451) -> phone-status (8089, localhost) -> mail backup (cron daemon,
+# boot script, root-only archive).
+# Then prints the mail backup state: boot time, last cron tick, running sync,
+# last status and last success - so a reboot-triggered resume is visible.
 # Exits non-zero if a check does not pass before the timeout.
 
 source "$(dirname "$0")/../lib.sh"
@@ -20,7 +24,7 @@ while [[ $# -gt 0 ]]; do
 		TIMEOUT="$2"; shift
 		;;
 	-h | --help)
-		sed -n '2,13p' "$0"; exit 0
+		sed -n '2,17p' "$0"; exit 0
 		;;
 	*) die "unknown option: $1" ;;
 	esac
@@ -31,7 +35,13 @@ ROOT_SSH_PORT="${MOTOG8POWER_ROOT_SSH_PORT:-22}"
 SSH_PORT="${MOTOG8POWER_SSH_PORT:-8022}"
 DOH_PORT="${MOTOG8POWER_DNS_DOH_PORT:-8443}"
 DNS_PORT="${MOTOG8POWER_DNS_PORT:-53}"
+AGH_UI_PORT="${MOTOG8POWER_DNS_UI_PORT:-3000}"
+GLANCE_PORT="${MOTOG8POWER_GLANCE_PORT:-8085}"
+WAXUM_PORT=3451
+STATUS_PORT=8089
 SSH_KEY="${HOME}/.ssh/id_ed25519"
+MAIL_DIR=/data/adb/mailbackup
+TERMUX_MAIL=/data/data/com.termux/files/home/mailbackup
 
 if [[ "$REBOOT" -eq 1 ]]; then
 	connect
@@ -48,17 +58,37 @@ adb_ok() {
 	adb connect "$ADB_SERIAL" >/dev/null 2>&1
 	[[ "$(device_state || true)" == device ]]
 }
-ssh_root_ok() { ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -i "$SSH_KEY" -p "$ROOT_SSH_PORT" root@"$MOTOG8POWER_IP" true 2>/dev/null; }
-ssh_termux_ok() { ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -i "$SSH_KEY" -p "$SSH_PORT" "$MOTOG8POWER_SSH_USER@$MOTOG8POWER_IP" true 2>/dev/null; }
+ssh_root() {
+	ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 \
+		-i "$SSH_KEY" -p "$ROOT_SSH_PORT" root@"$MOTOG8POWER_IP" "$@"
+}
+ssh_termux() {
+	ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 \
+		-i "$SSH_KEY" -p "$SSH_PORT" "$MOTOG8POWER_SSH_USER@$MOTOG8POWER_IP" "$@"
+}
+ssh_root_ok() { ssh_root true 2>/dev/null; }
+ssh_termux_ok() { ssh_termux true 2>/dev/null; }
 dns_ok() { python3 "$REPO_ROOT/scripts/tools/dns_query.py" --server "$MOTOG8POWER_IP" --port "$DNS_PORT" --resolve example.com >/dev/null 2>&1; }
 doh_ok() { python3 "$REPO_ROOT/scripts/tools/dns_query.py" --server "$MOTOG8POWER_IP" --port "$DOH_PORT" --doh --resolve example.com >/dev/null 2>&1; }
 caddy_ok() { curl -s -o /dev/null --max-time 5 --resolve "dns.home.arpa:80:$MOTOG8POWER_IP" http://dns.home.arpa/; }
+http_ok() { curl -sf -o /dev/null --max-time 5 "$1"; }
+tcp_ok() { (exec 3<>"/dev/tcp/$MOTOG8POWER_IP/$1") 2>/dev/null; }
+# Services bound to localhost only are checked through the root ssh session.
+local_tcp_ok() { ssh_root "ss -tln | grep -q ':$1 '" 2>/dev/null; }
+# Everything the mail backup needs after a boot: cron daemon, its boot script
+# and the root-only archive (the sync itself resumes on the next 15m tick).
+mail_ok() {
+	ssh_root "test -f /data/adb/service.d/90-mail-cron.sh &&
+		test -d $MAIL_DIR/Maildir && test -r $MAIL_DIR/state &&
+		pgrep -x crond >/dev/null" 2>/dev/null
+}
 
-wait_check() { # label, function
-	local label="$1" fn="$2"
+wait_check() { # label, function [args...]
+	local label="$1" fn="$2" start=$SECONDS
+	shift 2
 	while ((SECONDS < DEADLINE)); do
-		if "$fn"; then
-			RESULTS+=("OK    $label")
+		if "$fn" "$@"; then
+			RESULTS+=("OK    $label ($((SECONDS - start))s)")
 			log "OK    $label"
 			return 0
 		fi
@@ -77,9 +107,36 @@ wait_check "ssh termux :$SSH_PORT" ssh_termux_ok || failed=1
 wait_check "dns :$DNS_PORT" dns_ok || failed=1
 wait_check "doh :$DOH_PORT" doh_ok || failed=1
 wait_check "caddy :80" caddy_ok || failed=1
+wait_check "adguard ui :$AGH_UI_PORT" http_ok "http://$MOTOG8POWER_IP:$AGH_UI_PORT/" || failed=1
+wait_check "glance :$GLANCE_PORT" http_ok "http://$MOTOG8POWER_IP:$GLANCE_PORT/" || failed=1
+wait_check "waxum :$WAXUM_PORT" tcp_ok "$WAXUM_PORT" || failed=1
+wait_check "phone-status :$STATUS_PORT" local_tcp_ok "$STATUS_PORT" || failed=1
+wait_check "mail backup (cron + archive)" mail_ok || failed=1
 
 printf '\n--- summary ---\n'
 printf '%s\n' "${RESULTS[@]}"
+
+# Mail backup state: after a reboot the next cron tick resumes the sync, so
+# show whether that already happened (cron.log newer than the boot).
+if ssh_root_ok; then
+	log "mail backup state:"
+	boot="$(ssh_root 'uptime -s' 2>/dev/null || true)"
+	boot_epoch=0
+	[[ -n "$boot" ]] && boot_epoch="$(date -d "$boot" +%s 2>/dev/null || echo 0)"
+	ssh_root "echo \"  boot:          ${boot:-unknown}\"
+		echo \"  cron.log:      \$(stat -c %y $TERMUX_MAIL/state/cron.log 2>/dev/null | cut -d. -f1)\"
+		echo \"  running-since: \$(cat $MAIL_DIR/state/running-since 2>/dev/null || echo none)\"
+		echo \"  last status:   \$(head -1 $MAIL_DIR/state/status 2>/dev/null || echo none)\"
+		echo \"  last success:  \$(cat $MAIL_DIR/state/last-success 2>/dev/null || echo none)\"" 2>/dev/null || true
+	if [[ "$boot_epoch" -gt 0 ]]; then
+		cron_epoch="$(ssh_root "stat -c %Y $TERMUX_MAIL/state/cron.log" 2>/dev/null || echo 0)"
+		if [[ "${cron_epoch:-0}" -gt "$boot_epoch" ]]; then
+			log "  -> cron already ran since the boot"
+		else
+			log "  -> no cron tick since the boot yet (runs every 15m)"
+		fi
+	fi
+fi
 
 if [[ "$failed" -eq 0 ]]; then
 	log "all checks passed"
