@@ -47,6 +47,20 @@ adb_root "mkdir -p $GLANCE_DIR
   rm /data/local/tmp/glance /data/local/tmp/phone-status /data/local/tmp/glance.yml /data/local/tmp/phone-status.toml /data/local/tmp/glance-version"
 log "installed $GLANCE_DIR (glance + phone-status + glance.yml + phone-status.toml)"
 
+# Optional GitHub token for the release checks (60 -> 5000 requests/hour).
+# It comes from the host's gh login and is never stored in the repo; a stale
+# token is harmless - the checks fall back to anonymous.
+if command -v gh >/dev/null 2>&1 && token="$(gh auth token 2>/dev/null)" && [[ -n "$token" ]]; then
+	printf '%s\n' "$token" >"$TMP/github-token"
+	adb_dev push "$TMP/github-token" /data/local/tmp/github-token >/dev/null
+	adb_root "cp /data/local/tmp/github-token $GLANCE_DIR/github-token
+	  chmod 600 $GLANCE_DIR/github-token
+	  rm /data/local/tmp/github-token"
+	log "installed the GitHub token from gh auth token (600, $GLANCE_DIR/github-token)"
+else
+	log "no gh auth token - GitHub checks stay anonymous"
+fi
+
 cat >"$TMP/89-glance.sh" <<EOF
 #!/system/bin/sh
 # Start the Glance dashboard + phone-status (installed by setup-motg8power)
@@ -56,7 +70,9 @@ cd $GLANCE_DIR
 SSL_CERT_DIR=/system/etc/security/cacerts
 # waxum API token for /status replies and WhatsApp alerts.
 PHONE_STATUS_WAXUM_TOKEN=\$(sed -n 's/^SUPERADMIN_TOKEN=//p' /data/adb/waxum/.env 2>/dev/null)
-export SSL_CERT_DIR PHONE_STATUS_WAXUM_TOKEN
+# GitHub token for the release checks (optional: anonymous when missing).
+GITHUB_TOKEN=\$(cat /data/adb/glance/github-token 2>/dev/null)
+export SSL_CERT_DIR PHONE_STATUS_WAXUM_TOKEN GITHUB_TOKEN
 nohup $GLANCE_DIR/phone-status serve --config $GLANCE_DIR/phone-status.toml >> $GLANCE_DIR/stats.log 2>&1 &
 nohup $GLANCE_DIR/glance --config $GLANCE_DIR/glance.yml >> $GLANCE_DIR/glance.log 2>&1 &
 EOF

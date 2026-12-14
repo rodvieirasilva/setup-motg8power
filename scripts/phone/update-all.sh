@@ -77,6 +77,13 @@ trap 'rm -rf "$TMP"' EXIT
 AUTH_CONF="$TMP/curl-auth.conf"
 if [ -n "${GITHUB_TOKEN:-}" ]; then
 	(umask 077 && printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" >"$AUTH_CONF")
+	# A stale or revoked token would 401 every call: probe once and drop it.
+	code="$(curl -s -o /dev/null -w '%{http_code}' -m 8 --config "$AUTH_CONF" \
+		https://api.github.com/rate_limit || true)"
+	if [ "$code" != 200 ]; then
+		warn "GITHUB_TOKEN not usable (HTTP ${code:-no response}) - continuing unauthenticated"
+		rm -f "$AUTH_CONF"
+	fi
 fi
 
 # curl_gh wraps curl with the configured retries and an optional token.
