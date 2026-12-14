@@ -24,9 +24,7 @@ MODULE_ID=rj-romantic
 MODULE_DIR="/data/adb/modules/$MODULE_ID"
 
 # The RJ romantic palette (same HSL colors as glance/glance.yml).
-BG=080F21     # background       hsl(222 62% 8%)
-FG=E8F0FF     # main text        hsl(217 100% 75%), lightened
-ACCENT=FF7A8A # accents          hsl(353 100% 74%)
+BG=080F21 # background       hsl(222 62% 8%)
 START_TEXT="RJ romantic theme…"
 
 DO_LOGO=0 DO_ANIM=0 DO_FRAMEWORK=0 DO_RESTORE=0 DO_STATUS=0
@@ -187,13 +185,12 @@ do_logo() {
 	python3 "$TOOLS_DIR/moto_logo.py" patch "$WORK/logo.bin" "$WORK/logo.bin" logo_boot "$WORK/boot_logo.rgb"
 	python3 "$TOOLS_DIR/moto_logo.py" verify "$WORK/logo.bin" logo_boot "$WORK/boot_logo.rgb"
 
-	local name rgb
+	# The unlocked-bootloader warning ("insecure") is replaced by the same RJ
+	# screen as the boot logo - no warning text at all.
+	local name
 	for name in orange1 orange2; do
-		rgb="$WORK/$name.rgb"
-		python3 "$TOOLS_DIR/moto_logo.py" recolor "$WORK/logo.bin" "$rgb" "$name" \
-			"000000=$BG" "ffffff=$FG" "ff9800=$ACCENT"
-		python3 "$TOOLS_DIR/moto_logo.py" patch "$WORK/logo.bin" "$WORK/logo.bin" "$name" "$rgb"
-		python3 "$TOOLS_DIR/moto_logo.py" verify "$WORK/logo.bin" "$name" "$rgb"
+		python3 "$TOOLS_DIR/moto_logo.py" patch "$WORK/logo.bin" "$WORK/logo.bin" "$name" "$WORK/boot_logo.rgb"
+		python3 "$TOOLS_DIR/moto_logo.py" verify "$WORK/logo.bin" "$name" "$WORK/boot_logo.rgb"
 	done
 
 	write_logo
