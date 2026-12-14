@@ -133,7 +133,6 @@ pages:
               {{ range .JSON.Array "mail.accounts" }}
               <div class="color-base">{{ .String "name" }} · {{ .Int "messages" }} msgs</div>
               {{ end }}
-              <div class="color-base">mbsync {{ .JSON.String "mail.mbsync_version" }}</div>
               <form method="post" action="/mail/sync" target="_blank" class="update-form">
                 <button type="submit">Sync mail</button>
               </form>
@@ -158,6 +157,7 @@ pages:
               <div class="color-base">{{ .String "name" }} {{ .String "current" }} → {{ .String "latest" }}</div>
               {{ end }}
               <div class="color-base">mbsync {{ .JSON.String "mail.mbsync_version" }} · {{ .JSON.String "mail.update_text" }}</div>
+              <div class="color-base">uback {{ .JSON.String "uback.version" }} · {{ .JSON.String "uback.update_text" }}</div>
               <form method="post" action="/update" target="_blank" class="update-form">
                 <button type="submit">Run update</button>
               </form>

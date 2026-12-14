@@ -41,18 +41,19 @@ notify_update = "always"
 [[alerts.channels]]
 type = "waxum"
 
-# Mail backup (mbsync archive in the Termux home). Accounts come from
-# accounts.json; the mbsync update check compares the phone build with the
+# Mail backup (mbsync archive in root-only /data/adb/mailbackup, so UBack can
+# back it up; phone-status runs as root and reads it directly). Accounts come
+# from accounts.json; the mbsync update check compares the phone build with the
 # fork's android branch, and the rebuild itself is host-side
 # (mise run mbsync-install).
 [mail]
 enabled = true
-path = "/data/data/com.termux/files/home/mailbackup"
+path = "/data/adb/mailbackup"
 stale_after = "6h"
 refresh_interval = "1m"
 # The cron cadence (mail-sync.crontab) - shown as the next run time.
 sync_interval = "15m"
-sync_command = ["su", "u0_a278", "/data/data/com.termux/files/home/mailbackup/run-mail-sync.sh"]
+sync_command = ["/data/adb/mailbackup/run-mail-sync.sh"]
 sync_timeout = "55m"
 update_source = "github"
 update_repo = "rodvieirasilva/isync"
@@ -64,3 +65,6 @@ update_check_interval = "24h"
 [uback]
 enabled = true
 refresh_interval = "15s"
+update_source = "github"
+update_repo = "rodvieirasilva/uback"
+update_check_interval = "24h"
