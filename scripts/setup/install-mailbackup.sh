@@ -21,6 +21,8 @@ PHONE_BASE="$TERMUX_HOME/mailbackup"
 
 connect
 
+require_cmd jq
+
 [[ -f "$ACCOUNTS" ]] ||
 	die "no $ACCOUNTS - extract the tokens first (see scripts/tools/extract-mail-tokens.sh)"
 adb_root "test -x $TERMUX_HOME/.local/bin/mbsync" ||
@@ -142,7 +144,8 @@ adb_root "cp /data/local/tmp/90-mail-cron.sh /data/adb/service.d/90-mail-cron.sh
   chmod 755 /data/adb/service.d/90-mail-cron.sh $PHONE_BASE/bin/start-cron.sh
   chown $TERMUX_USER:$TERMUX_USER $PHONE_BASE/bin/start-cron.sh
   rm /data/local/tmp/90-mail-cron.sh"
-termux "$PHONE_BASE/bin/start-cron.sh &"
+# detach fully: crond inherits the SSH channel otherwise and the installer hangs
+termux "$PHONE_BASE/bin/start-cron.sh </dev/null >/dev/null 2>&1 &"
 
 log "mail backup installed: $PHONE_BASE"
 log "the first sync starts with the next cron tick (every 15 minutes) - check with: mise run mailbackup-status"
