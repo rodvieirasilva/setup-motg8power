@@ -82,7 +82,9 @@ http://waxum.home.arpa {
 
 home.arpa, motog8power.home.arpa, local.home.arpa, lab.home.arpa, rj.home.lab {
 	tls internal
-	handle /update* {
+	# phone-status owns the update and mail actions (8089), Glance the rest.
+	@phone path /update* /mail*
+	handle @phone {
 		reverse_proxy 127.0.0.1:8089
 	}
 	handle {
@@ -91,7 +93,8 @@ home.arpa, motog8power.home.arpa, local.home.arpa, lab.home.arpa, rj.home.lab {
 }
 
 http://home.arpa, http://motog8power.home.arpa, http://local.home.arpa, http://lab.home.arpa, http://rj.home.lab {
-	handle /update* {
+	@phone path /update* /mail*
+	handle @phone {
 		reverse_proxy 127.0.0.1:8089
 	}
 	handle {

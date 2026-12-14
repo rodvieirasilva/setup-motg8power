@@ -139,6 +139,16 @@ pages:
               </form>
 
           - type: custom-api
+            title: UBack backup
+            cache: 15s
+            url: http://127.0.0.1:8089/stats
+            template: |
+              <div class="color-highlight">{{ .JSON.String "uback.running_text" }}</div>
+              <div class="color-base">{{ .JSON.String "uback.progress_text" }}</div>
+              <div class="color-base">{{ .JSON.String "uback.detail_text" }}</div>
+              <div class="color-base">{{ .JSON.String "uback.last_run_text" }}</div>
+
+          - type: custom-api
             title: Updates
             cache: 5m
             url: http://127.0.0.1:8089/stats

@@ -40,3 +40,27 @@ notify_update = "always"
 # A waxum channel inherits url/session/token/chat from [waxum].
 [[alerts.channels]]
 type = "waxum"
+
+# Mail backup (mbsync archive in the Termux home). Accounts come from
+# accounts.json; the mbsync update check compares the phone build with the
+# fork's android branch, and the rebuild itself is host-side
+# (mise run mbsync-install).
+[mail]
+enabled = true
+path = "/data/data/com.termux/files/home/mailbackup"
+stale_after = "6h"
+refresh_interval = "1m"
+# The cron cadence (mail-sync.crontab) - shown as the next run time.
+sync_interval = "15m"
+sync_command = ["su", "u0_a278", "/data/data/com.termux/files/home/mailbackup/run-mail-sync.sh"]
+sync_timeout = "55m"
+update_source = "github"
+update_repo = "rodvieirasilva/isync"
+update_branch = "android"
+update_check_interval = "24h"
+
+# UBack backup app: live progress from its notification, history from its
+# preferences (defaults already point at the installed app).
+[uback]
+enabled = true
+refresh_interval = "15s"
