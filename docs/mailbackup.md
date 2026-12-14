@@ -8,10 +8,21 @@ of on a laptop.
 | --- | --- |
 | Fetcher | `mbsync` (isync) built on the phone from `submodules/isync` |
 | Auth | OAuth2/XOAUTH2 with refresh tokens taken from Thunderbird |
-| Schedule | cron every 15 minutes (`mail-sync.crontab`) |
-| Archive | `~/mailbackup/Maildir/<account>/` (Termux home on the phone) |
-| State | `~/mailbackup/state/{status,mail-sync.log,last-alert}` |
+| Schedule | cron every 15 minutes in Termux, which starts the sync as root (`mail-sync.crontab`) |
+| Archive | `/data/adb/mailbackup/Maildir/<account>/` (root-only, so UBack can back it up) |
+| State | `/data/adb/mailbackup/state/{status,mail-sync.log,last-alert}` |
 | Alerts | WhatsApp via waxum to the homelab group when a sync fails |
+
+## Why root
+
+UBack is a root backup app: its staging runs through `su`, and it can read
+root-only paths such as `/data/adb`, but not Termux's private storage
+(SELinux app isolation). The archive therefore lives in `/data/adb/mailbackup`,
+`mbsync` runs as root, and only the 15-minute cron trigger stays in Termux:
+
+```cron
+*/15 * * * * su -c /data/adb/mailbackup/run-mail-sync.sh
+```
 
 ## Why mbsync and not Thunderbird on the phone
 
@@ -51,6 +62,14 @@ mise run mailbackup-status  # cron, last status, message count, update check
   `~/.credentials`)
 
 `mailbackup/` is gitignored - it contains live refresh tokens.
+
+`mise run mailbackup-install` copies an existing `~/mailbackup/Maildir` into
+`/data/adb/mailbackup/Maildir` (verifying file count and bytes) and keeps the
+source. Remove the old tree once the new sync is confirmed:
+
+```bash
+adb shell su -c 'rm -rf /data/data/com.termux/files/home/mailbackup/Maildir'
+```
 
 ## Why mbsync is compiled
 

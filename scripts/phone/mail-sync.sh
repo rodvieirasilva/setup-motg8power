@@ -3,29 +3,37 @@
 # then report failure (expired token, network, stale backup) to WhatsApp via
 # waxum.
 #
-# Installed by setup-motg8power as ~/mailbackup/bin/mail-sync.sh and run from
-# cron every 15 minutes.
+# Installed by setup-motg8power as /data/adb/mailbackup/bin/mail-sync.sh and
+# run from cron every 15 minutes. The archive lives in root-only
+# /data/adb/mailbackup so UBack (a root backup app) can back it up, so this
+# script runs as root - Termux cron starts it through su.
 #
-# Files (all under ~/mailbackup, deployed by scripts/setup/install-mailbackup.sh):
+# Files (all under /data/adb/mailbackup, deployed by
+# scripts/setup/install-mailbackup.sh):
 #   accounts.json          OAuth accounts (refresh tokens) - never committed
 #   .mbsyncrc              generated from the accounts
 #   Maildir/<account>/     the archive
 #   bin/xoauth.py          access-token helper used by mbsync
 #   state/                 last run status, lock, log, last success/alert
 #
-# Environment: MAIL_ALERT_COOLDOWN (default 6h), MAIL_STALE_AFTER (default 6h),
+# Environment: MAILBACKUP_BASE (default ~/mailbackup),
+# MAIL_ALERT_COOLDOWN (default 6h), MAIL_STALE_AFTER (default 6h),
 # MAIL_SYNC_TIMEOUT (default 50m - cron runs every 15m, flock skips overlaps).
 
 set -u
 set -o pipefail
 
-BASE="$HOME/mailbackup"
+BASE="${MAILBACKUP_BASE:-$HOME/mailbackup}"
+export MAILBACKUP_BASE="$BASE"
 STATE="$BASE/state"
 LOG="$STATE/mail-sync.log"
 STATUS="$STATE/status"
 LOCK="$STATE/mail-sync.lock"
 ACCOUNTS="$BASE/accounts.json"
-MBSYNC="$HOME/.local/bin/mbsync"
+# On the phone mbsync is a Termux binary; in the tests it is a stub in PATH.
+# MBSYNC_BIN (set by run-mail-sync.sh) pins the SASL/XOAUTH2 build - the
+# Termux package in $PREFIX/bin cannot do XOAUTH2 and must never be picked.
+MBSYNC="${MBSYNC_BIN:-$(command -v mbsync || echo "$HOME/.local/bin/mbsync")}"
 XOAUTH="$BASE/bin/xoauth.py"
 TIMEOUT="${MAIL_SYNC_TIMEOUT:-50m}"
 COOLDOWN="${MAIL_ALERT_COOLDOWN:-21600}"

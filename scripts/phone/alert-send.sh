@@ -1,12 +1,13 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Send one message to the homelab WhatsApp group through waxum.
 #
-# Installed by setup-motg8power as ~/mailbackup/bin/alert-send.sh.
+# Installed by setup-motg8power as <mailbackup>/bin/alert-send.sh.
 # Used by mail-sync.sh when the backup fails.
 #
 # Environment: WAXUM_URL (default http://127.0.0.1:$WAXUM_PORT), WAXUM_SESSION
 # (default rodrigo), WAXUM_SUPERADMIN_TOKEN, MAIL_ALERT_GROUP
-# (default 120363415340426189@g.us - the homelab group used by phone-status).
+# (default 120363415340426189@g.us - the homelab group used by phone-status),
+# MAILBACKUP_BASE (default ~/mailbackup).
 
 set -u
 
@@ -15,10 +16,11 @@ SESSION="${WAXUM_SESSION:-rodrigo}"
 GROUP="${MAIL_ALERT_GROUP:-120363415340426189@g.us}"
 TOKEN="${WAXUM_SUPERADMIN_TOKEN:-}"
 
-# The sync runs as the Termux user, who cannot read root-only
-# /data/adb/waxum/.env - the installer copies the token to a 600 file instead.
-if [ -z "$TOKEN" ] && [ -r "$HOME/mailbackup/state/waxum-token" ]; then
-	TOKEN="$(cat "$HOME/mailbackup/state/waxum-token")"
+# The sync runs as root, so waxum's env is readable directly; the installer
+# also keeps a 600 copy in the state dir for when it is not.
+BASE="${MAILBACKUP_BASE:-$HOME/mailbackup}"
+if [ -z "$TOKEN" ] && [ -r "$BASE/state/waxum-token" ]; then
+	TOKEN="$(cat "$BASE/state/waxum-token")"
 fi
 if [ -z "$TOKEN" ] && [ -r /data/adb/waxum/.env ]; then
 	TOKEN="$(sed -n 's/^SUPERADMIN_TOKEN=//p' /data/adb/waxum/.env)"

@@ -18,7 +18,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 UPDATE_CHECK=0
 [[ "${1:-}" == --update-check ]] && UPDATE_CHECK=1
 
-PHONE_BASE="$TERMUX_HOME/mailbackup"
+PHONE_BASE=/data/adb/mailbackup
+LEGACY_BASE="$TERMUX_HOME/mailbackup"
 REPO_ISYNC="$REPO_ROOT/submodules/isync"
 SSH_PORT="${MOTOG8POWER_SSH_PORT:-8022}"
 
@@ -29,9 +30,14 @@ termux() {
 		-i "$HOME/.ssh/id_ed25519" -p "$SSH_PORT" "$MOTOG8POWER_SSH_USER@$MOTOG8POWER_IP" "$@"
 }
 
+# Read something from the root-only mail tree (the ssh user is the Termux user).
+root_read() {
+	termux "su -c \"$*\""
+}
+
 installed="$(termux "$TERMUX_HOME/.local/bin/mbsync --version 2>/dev/null | head -1" || true)"
-build_id="$(termux "sed -n 's/^repo=//p' $PHONE_BASE/state/build-id 2>/dev/null" || true)"
-build_source="$(termux "sed -n 's/^source=//p' $PHONE_BASE/state/build-id 2>/dev/null" || true)"
+build_id="$(termux "sed -n 's/^repo=//p' $LEGACY_BASE/state/build-id 2>/dev/null" || true)"
+build_source="$(termux "sed -n 's/^source=//p' $LEGACY_BASE/state/build-id 2>/dev/null" || true)"
 
 repo_version=none
 if [[ -f "$REPO_ISYNC/configure.ac" ]]; then
@@ -78,12 +84,15 @@ termux "test -f /data/adb/service.d/90-mail-cron.sh 2>/dev/null || su -c 'test -
 	echo '  boot script installed' || echo '  boot script MISSING'"
 
 log "last status:"
-termux "head -n 2 $PHONE_BASE/state/status 2>/dev/null | sed 's/^/  /'" || true
-last_success="$(termux "cat $PHONE_BASE/state/last-success 2>/dev/null" || true)"
+root_read "head -n 2 $PHONE_BASE/state/status 2>/dev/null | sed 's/^/  /'" || true
+last_success="$(root_read "cat $PHONE_BASE/state/last-success 2>/dev/null" || true)"
 if [[ -n "$last_success" ]]; then
 	log "  last success: $(date -d "@$last_success" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$last_success")"
 fi
 log "last log lines:"
-termux "tail -n 5 $PHONE_BASE/state/mail-sync.log 2>/dev/null | sed 's/^/  /'" || true
+root_read "tail -n 5 $PHONE_BASE/state/mail-sync.log 2>/dev/null | sed 's/^/  /'" || true
 log "archive:"
-termux "echo \"  messages: \$(find $PHONE_BASE/Maildir -type f -path '*/cur/*' 2>/dev/null | wc -l)\"; du -sh $PHONE_BASE/Maildir 2>/dev/null | sed 's/^/  size: /'" || true
+messages="$(root_read "find $PHONE_BASE/Maildir -type f | grep -c /cur/" || true)"
+size="$(root_read "du -sh $PHONE_BASE/Maildir" 2>/dev/null | cut -f1 || true)"
+log "  messages: ${messages:-?}"
+log "  size: ${size:-?}"

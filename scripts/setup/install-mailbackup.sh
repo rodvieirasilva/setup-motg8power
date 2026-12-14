@@ -86,10 +86,12 @@ cat >"$TMP/run-mail-sync.sh" <<'EOF'
 # the Termux package ($PREFIX/bin/mbsync) has no SASL and cannot log in.
 PATH=/data/data/com.termux/files/home/.local/bin:/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
 MAILBACKUP_BASE=/data/adb/mailbackup
+# Pin the SASL build explicitly, independent of the PATH order.
+MBSYNC_BIN=/data/data/com.termux/files/home/.local/bin/mbsync
 WAXUM_PORT=3451
 WAXUM_SESSION=rodrigo
 MAIL_ALERT_GROUP=120363415340426189@g.us
-export PATH MAILBACKUP_BASE WAXUM_PORT WAXUM_SESSION MAIL_ALERT_GROUP
+export PATH MAILBACKUP_BASE MBSYNC_BIN WAXUM_PORT WAXUM_SESSION MAIL_ALERT_GROUP
 exec "$MAILBACKUP_BASE/bin/mail-sync.sh" "$@"
 EOF
 

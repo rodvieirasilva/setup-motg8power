@@ -1,5 +1,8 @@
 SHELL=/data/data/com.termux/files/usr/bin/bash
-PATH=/data/data/com.termux/files/usr/bin:/data/data/com.termux/files/home/.local/bin
-# Mail backup every 15 minutes (setup-motg8power). The script holds a lock,
-# so a long sync is never run twice at the same time.
-*/15 * * * * /data/data/com.termux/files/home/mailbackup/run-mail-sync.sh >> /data/data/com.termux/files/home/mailbackup/state/cron.log 2>&1
+PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
+# BEGIN setup-motg8power mail
+# Mail backup every 15 minutes (setup-motg8power). The archive lives in
+# root-only /data/adb/mailbackup, so the job runs the sync as root; the script
+# holds a lock, so a long sync is never run twice at the same time.
+*/15 * * * * su -c /data/adb/mailbackup/run-mail-sync.sh >> /data/data/com.termux/files/home/mailbackup/state/cron.log 2>&1
+# END setup-motg8power mail
