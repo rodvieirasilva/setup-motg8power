@@ -24,6 +24,16 @@ root-only paths such as `/data/adb`, but not Termux's private storage
 */15 * * * * su -c /data/adb/mailbackup/run-mail-sync.sh
 ```
 
+## What is archived
+
+Every selectable mailbox of every account (`Patterns *`, `Create Near` - new
+server folders are mirrored locally, nothing is ever removed). Gmail accounts
+are the exception: only `All Mail`, `Spam` and `Trash` are synced, because All
+Mail already contains INBOX, Sent and every label folder - syncing those too
+would store most messages two or three times. `scripts/tools/mail-folders.py`
+decides per account from the server's special-use flags at deploy time, so new
+accounts are handled automatically.
+
 ## Why mbsync and not Thunderbird on the phone
 
 Thunderbird is a GUI (Gecko) application: it needs a display and hundreds of
