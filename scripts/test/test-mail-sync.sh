@@ -78,7 +78,10 @@ run_sync() { # [extra env...]
 }
 
 lock_free() {
-	(exec 9>"$SANDBOX/mailbackup/state/mail-sync.lock"; flock -n 9)
+	(
+		exec 9>"$SANDBOX/mailbackup/state/mail-sync.lock"
+		flock -n 9
+	)
 }
 lock_held() { ! lock_free; }
 status_has() { grep -q -- "$1" "$SANDBOX/mailbackup/state/status" 2>/dev/null; }
@@ -118,7 +121,7 @@ for i in $(seq 1 "$ITERATIONS"); do
 	check "recovered sync writes ok status" status_has '^ok'
 
 	# 5. staleness watchdog: last success 7h ago
-	echo $(( $(date +%s) - 7 * 3600 )) >"$SANDBOX/mailbackup/state/last-success"
+	echo $(($(date +%s) - 7 * 3600)) >"$SANDBOX/mailbackup/state/last-success"
 	run_sync MAIL_ALERT_COOLDOWN=0 MAIL_STALE_AFTER=21600
 	check "stale backup sends an alert" alerts_has 'stale'
 
