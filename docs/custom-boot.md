@@ -8,7 +8,7 @@ The phone's boot chain is themed after the RJ romantic palette (the same
 | Bootloader logo              | blue screen, yellow Motorola batwing            | dark navy, RJ logo                  |
 | Unlocked-bootloader warning  | orange/black "boot loader is unlocked" screens  | the same RJ screen - the warning is gone                 |
 | Boot animation               | Motorola video + colorful loop                  | RJ logo fade-in + breathing loop                   |
-| "Phone is starting…"         | framework string                               | "RJ romantic theme…"                              |
+| "Phone is starting…"         | framework string                               | "R♥J is starting…"                                |
 
 Everything is applied by `scripts/setup/custom-boot.sh`:
 

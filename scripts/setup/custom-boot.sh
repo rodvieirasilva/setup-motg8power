@@ -26,7 +26,7 @@ MODULE_DIR="/data/adb/modules/$MODULE_ID"
 
 # The RJ romantic palette (same HSL colors as glance/glance.yml).
 BG=080F21 # background       hsl(222 62% 8%)
-START_TEXT="RJ romantic theme…"
+START_TEXT="R♥J is starting…"
 
 DO_LOGO=0 DO_ANIM=0 DO_FRAMEWORK=0 DO_RESTORE=0 DO_STATUS=0 DO_BOTH_SLOTS=0
 for arg in "$@"; do
