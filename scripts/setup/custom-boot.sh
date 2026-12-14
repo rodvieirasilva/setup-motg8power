@@ -152,11 +152,10 @@ build_animation() {
 		-movflags +faststart "$WORK/anim/02_loop.mp4"
 	printf '1 0\n0 1\n' >"$WORK/anim/videodesc.txt"
 
-	# The player reads the videos straight from the zip: entries must be stored.
-	adb_root "cp /product/media/bootanimation.zip /data/local/tmp/orig_ba.zip; chmod 644 /data/local/tmp/orig_ba.zip"
-	adb_dev pull /data/local/tmp/orig_ba.zip "$WORK/orig_ba.zip" >/dev/null
-	adb_root "rm -f /data/local/tmp/orig_ba.zip"
-	unzip -p "$WORK/orig_ba.zip" sol.png >"$WORK/anim/sol.png"
+	# sol.png is the player's fallback/pre-roll image and the stock one is the
+	# blue Motorola screen - use our own background instead of the stock zip.
+	ffmpeg -v error -y -f lavfi -i "color=c=0x$BG:s=1080x2300" \
+		-frames:v 1 "$WORK/anim/sol.png"
 	(
 		cd "$WORK/anim" || exit 1
 		zip -0 -q "$WORK/bootanimation.zip" 01_moto.mp4 02_loop.mp4 sol.png videodesc.txt
