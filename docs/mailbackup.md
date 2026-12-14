@@ -85,6 +85,7 @@ mise run mbsync-install      # build isync + XOAUTH2 plugin on the phone (first 
 mise run mail-tokens        # extract tokens from Thunderbird -> mailbackup/accounts.json
 mise run mailbackup-install  # deploy to the phone, install cron, run once
 mise run mailbackup-status  # cron, last status, message count, update check
+mise run mail-check        # validate a sample of the archive (readable, mail-like)
 ```
 
 `mail-tokens` reads a Thunderbird source, first usable wins:

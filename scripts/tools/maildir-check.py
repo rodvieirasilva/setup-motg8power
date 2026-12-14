@@ -50,25 +50,27 @@ def read_head(path):
 
 
 def header_problem(head):
-    """Return an error string when the header block is not well formed."""
-    if b"\0" in head:
-        return "NUL bytes (binary content)"
+    """Return an error string when the header block is not well formed.
+
+    NUL bytes are only a problem in the headers - a binary body (attachment,
+    image) is perfectly valid mail.
+    """
     lines = head.splitlines()
     if not lines:
         return "empty file"
+    if b"\0" in lines[0]:
+        return "NUL bytes in the header"
     if not HEADER_RE.match(lines[0]):
         return "does not start with a header line"
-    seen_header = True
     for line in lines[1:]:
         if not line.strip():
             return None
+        if b"\0" in line:
+            return "NUL bytes in the header"
         if line[:1] in (b" ", b"\t"):
-            if not seen_header:
-                return "continuation line without a header"
             continue
         if not HEADER_RE.match(line):
             return f"broken header line: {line[:60]!r}"
-        seen_header = True
     return "no header/body separator"
 
 

@@ -32,6 +32,7 @@ printf 'From: a@example.com\nSubject: good\nMessage-ID: <one@example>\n\nbody\n'
 printf 'From: b@example.com\nSubject: good two\nMessage-ID: <two@example>\n\nbody\n' >"$MD/a/INBOX/new/2.host,U=2:2,"
 printf 'Subject: broken\nno separator here\n' >"$MD/a/INBOX/cur/3.host,U=3:2,S"
 printf 'Subject: binary\n\0\0\0\n\nbody\n' >"$MD/a/INBOX/cur/4.host,U=4:2,S"
+printf 'Subject: binary body is fine\n\nbody\0with nul\n' >"$MD/a/INBOX/cur/8.host,U=8:2,S"
 : >"$MD/a/INBOX/cur/5.host,U=5:2,S"
 printf 'garbage in tmp is ignored\n' >"$MD/a/INBOX/tmp/6.host,U=6:2,S"
 printf 'dotfile is ignored\n' >"$MD/a/INBOX/cur/.mbsyncstate"
@@ -41,7 +42,7 @@ out="$SANDBOX/out.txt"
 python3 "$CHECK" --all "$MD" >"$out" 2>&1
 rc=$?
 check "broken messages make it exit 1" test "$rc" -eq 1
-check "three good messages (the hardlinked twin too)" grep -q 'ok: 3' "$out"
+check "four good messages (the hardlinked twin and a binary body too)" grep -q 'ok: 4' "$out"
 check "one empty file" grep -q 'empty: 1' "$out"
 check "two broken headers" grep -q 'bad_header: 2' "$out"
 check "tmp/ and dotfiles are ignored" bash -c "! grep -q '6.host\|mbsyncstate' '$out'"
