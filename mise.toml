@@ -47,6 +47,18 @@ run = "./scripts/ops/wait-for-phone.sh"
 description = "Reboot the phone and verify every service comes back"
 run = "./scripts/ops/wait-for-phone.sh --reboot"
 
+[tasks.boot-install]
+description = "Theme the boot visuals (logo, animation, framework strings)"
+run = "./scripts/setup/custom-boot.sh --all"
+
+[tasks.boot-status]
+description = "Show which boot visual customizations are applied"
+run = "./scripts/setup/custom-boot.sh --status"
+
+[tasks.boot-restore]
+description = "Restore the stock boot visuals and remove the theme module"
+run = "./scripts/setup/custom-boot.sh --restore"
+
 [tasks.dns-install]
 description = "Install/update AdGuard Home on the phone"
 run = "./scripts/setup/install-adguard.sh"

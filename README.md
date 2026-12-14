@@ -159,6 +159,13 @@ without human interaction. Trade-off: anyone with physical access to the phone
 can read its data - acceptable for a home lab server, not for a phone carried
 around.
 
+### Boot visuals
+
+The boot logo, the unlocked-bootloader warning, the boot animation and the
+"Phone is starting…" message are themed after the RJ romantic palette -
+see [docs/custom-boot.md](docs/custom-boot.md). `mise run boot-install` applies
+it, `boot-restore` undoes it, `boot-status` shows what is applied.
+
 ## mise tasks
 
 | Task                        | What it does                                        |
@@ -167,6 +174,9 @@ around.
 | `mise run info`             | Collect device details into `docs/device-info.md`   |
 | `mise run adb-port`         | Pin adb to port 5555 for this boot                  |
 | `mise run adb-port-persist` | Pin adb to port 5555 on every boot                  |
+| `mise run boot-install`     | Theme the boot visuals (logo, animation, strings)   |
+| `mise run boot-status`      | Show which boot visual customizations are applied   |
+| `mise run boot-restore`     | Restore the stock boot visuals                      |
 | `mise run termux`           | Check Termux boot startup and sshd status           |
 | `mise run ssh`              | Enable SSH (keys, password, starts at boot)         |
 | `mise run dns-install`      | Install/update AdGuard Home                         |
