@@ -1,5 +1,10 @@
 /* Custom bits for the motog8power dashboard (served from /assets). */
 
+/* No Glance version footer on a wall-mounted dashboard. */
+.footer {
+  display: none;
+}
+
 /* Make the update action stand out instead of blending into the list. */
 .update-form {
   margin-top: 0.9rem;

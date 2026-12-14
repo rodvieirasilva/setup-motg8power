@@ -154,10 +154,10 @@ pages:
             template: |
               <div class="color-highlight">{{ .JSON.String "updates.available_text" }} · checked {{ .JSON.String "updates.checked_at" }}</div>
               {{ range .JSON.Array "updates.apps" }}
-              <div class="{{ if eq (.String "state") "new" }}color-highlight{{ else }}color-base{{ end }}">{{ .String "name" }} {{ .String "current" }}{{ if eq (.String "state") "new" }} → {{ .String "latest" }}{{ else if eq (.String "state") "unknown" }} (latest {{ .String "latest" }}){{ end }}</div>
+              <div class="{{ if eq (.String "state") "new" }}color-highlight{{ else }}color-base{{ end }}">{{ .String "name" }} {{ .String "current" }}{{ if eq (.String "state") "new" }} → <a class="color-highlight" href="{{ .String "release_url" }}" target="_blank" rel="noreferrer">{{ .String "latest" }}</a>{{ else if eq (.String "state") "unknown" }} (latest {{ .String "latest" }}){{ end }}</div>
               {{ end }}
-              <div class="{{ if .JSON.Bool "mail.update_available" }}color-highlight{{ else }}color-base{{ end }}">mbsync {{ .JSON.String "mail.mbsync_line" }}</div>
-              <div class="{{ if .JSON.Bool "uback.update_available" }}color-highlight{{ else }}color-base{{ end }}">uback {{ .JSON.String "uback.version_line" }}</div>
+              <div class="{{ if .JSON.Bool "mail.update_available" }}color-highlight{{ else }}color-base{{ end }}">mbsync {{ .JSON.String "mail.mbsync_text" }}{{ if .JSON.Bool "mail.update_available" }} → <a class="color-highlight" href="{{ .JSON.String "mail.update.url" }}" target="_blank" rel="noreferrer">{{ .JSON.String "mail.update.latest" }}</a>{{ end }}</div>
+              <div class="{{ if .JSON.Bool "uback.update_available" }}color-highlight{{ else }}color-base{{ end }}">uback {{ .JSON.String "uback.version" }}{{ if .JSON.Bool "uback.update_available" }} → <a class="color-highlight" href="{{ .JSON.String "uback.update.url" }}" target="_blank" rel="noreferrer">{{ .JSON.String "uback.update.latest" }}</a>{{ end }}</div>
               <form method="post" action="/update" target="_blank" class="update-form">
                 <button type="submit">Run update</button>
               </form>
