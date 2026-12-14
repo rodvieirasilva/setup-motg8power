@@ -8,3 +8,12 @@ paths = [
   '''README\.md$''',
   '''docs/device-info\.md$''',
 ]
+# Thunderbird's public OAuth client credentials (shipped inside Thunderbird
+# itself), used to refresh the tokens extracted from its profile. They are
+# not personal secrets - the tokens they unlock live in mailbackup/
+# (gitignored) and are never committed.
+regexes = [
+  '''406964657835-aq8lmia8j95dhl1a2bvharmfk3t1hgqj\.apps\.googleusercontent\.com''',
+  '''kSmqreRr0qwBWJgbf5Y-PjSU''',
+  '''9e5f94bc-e8a4-4e73-b8be-63364c29d753''',
+]
