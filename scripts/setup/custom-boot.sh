@@ -2,7 +2,8 @@
 # Apply the RJ romantic theme to the phone's boot visuals.
 #
 #   ./scripts/setup/custom-boot.sh --all         # logo + animation + "Phone is starting" text
-#   ./scripts/setup/custom-boot.sh --logo        # bootloader logo partition (boot logo + unlocked warning)
+#   ./scripts/setup/custom-boot.sh --logo        # bootloader logo partition (boot logo + warnings)
+#   ./scripts/setup/custom-boot.sh --logo --both-slots  # theme the inactive slot too
 #   ./scripts/setup/custom-boot.sh --animation   # boot animation (Magisk module)
 #   ./scripts/setup/custom-boot.sh --framework   # the "Phone is starting..." framework string
 #   ./scripts/setup/custom-boot.sh --status      # what is currently applied
@@ -27,17 +28,18 @@ MODULE_DIR="/data/adb/modules/$MODULE_ID"
 BG=080F21 # background       hsl(222 62% 8%)
 START_TEXT="RJ romantic theme…"
 
-DO_LOGO=0 DO_ANIM=0 DO_FRAMEWORK=0 DO_RESTORE=0 DO_STATUS=0
+DO_LOGO=0 DO_ANIM=0 DO_FRAMEWORK=0 DO_RESTORE=0 DO_STATUS=0 DO_BOTH_SLOTS=0
 for arg in "$@"; do
 	case "$arg" in
 	--all) DO_LOGO=1 DO_ANIM=1 DO_FRAMEWORK=1 ;;
 	--logo) DO_LOGO=1 ;;
+	--both-slots) DO_BOTH_SLOTS=1 ;;
 	--animation) DO_ANIM=1 ;;
 	--framework) DO_FRAMEWORK=1 ;;
 	--restore) DO_RESTORE=1 ;;
 	--status) DO_STATUS=1 ;;
 	-h | --help)
-		sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*) die "unknown argument: $arg (try --help)" ;;
@@ -50,7 +52,14 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# The slot can be forced (the inactive one is themed as well - the bootloader
+# briefly shows its stock logo and warnings too).
+SLOT_OVERRIDE=""
 slot() {
+	if [[ -n "$SLOT_OVERRIDE" ]]; then
+		printf '%s' "$SLOT_OVERRIDE"
+		return
+	fi
 	local slot
 	slot="$(adb_root getprop ro.boot.slot_suffix | tr -d '\r')"
 	[[ -n "$slot" ]] || die "cannot detect the active slot"
@@ -185,10 +194,12 @@ do_logo() {
 	python3 "$TOOLS_DIR/moto_logo.py" patch "$WORK/logo.bin" "$WORK/logo.bin" logo_boot "$WORK/boot_logo.rgb"
 	python3 "$TOOLS_DIR/moto_logo.py" verify "$WORK/logo.bin" logo_boot "$WORK/boot_logo.rgb"
 
-	# The unlocked-bootloader warning ("insecure") is replaced by the same RJ
-	# screen as the boot logo - no warning text at all.
+	# The warning screens are replaced by the same RJ image as the boot logo -
+	# no warning text at all (orange = unlocked bootloader, yellow/red = the
+	# other bootloader warnings). The fastboot lock/unlock confirmations keep
+	# their text: they are not warnings and are only shown on purpose.
 	local name
-	for name in orange1 orange2; do
+	for name in orange1 orange2 yellow1 yellow2 red1 redeio1; do
 		python3 "$TOOLS_DIR/moto_logo.py" patch "$WORK/logo.bin" "$WORK/logo.bin" "$name" "$WORK/boot_logo.rgb"
 		python3 "$TOOLS_DIR/moto_logo.py" verify "$WORK/logo.bin" "$name" "$WORK/boot_logo.rgb"
 	done
@@ -282,6 +293,12 @@ main() {
 	fi
 	if [[ "$DO_LOGO" -eq 1 ]]; then
 		do_logo
+		if [[ "$DO_BOTH_SLOTS" -eq 1 ]]; then
+			SLOT_OVERRIDE="$([[ "$(slot)" == _a ]] && echo _b || echo _a)"
+			log "also theming logo$SLOT_OVERRIDE (the inactive slot)"
+			do_logo
+			SLOT_OVERRIDE=""
+		fi
 	fi
 	if [[ "$DO_ANIM" -eq 1 ]]; then
 		do_animation
