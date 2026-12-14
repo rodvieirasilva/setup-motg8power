@@ -72,7 +72,10 @@ SSL_CERT_DIR=/system/etc/security/cacerts
 PHONE_STATUS_WAXUM_TOKEN=\$(sed -n 's/^SUPERADMIN_TOKEN=//p' /data/adb/waxum/.env 2>/dev/null)
 # GitHub token for the release checks (optional: anonymous when missing).
 GITHUB_TOKEN=\$(cat /data/adb/glance/github-token 2>/dev/null)
-export SSL_CERT_DIR PHONE_STATUS_WAXUM_TOKEN GITHUB_TOKEN
+# Boot-script processes get no TZ, so Go would print every time in UTC.
+TZ=\$(/system/bin/getprop persist.sys.timezone 2>/dev/null)
+[ -n "\$TZ" ] || TZ=\$(cat /data/property/persist.sys.timezone 2>/dev/null)
+export SSL_CERT_DIR PHONE_STATUS_WAXUM_TOKEN GITHUB_TOKEN TZ
 nohup $GLANCE_DIR/phone-status serve --config $GLANCE_DIR/phone-status.toml >> $GLANCE_DIR/stats.log 2>&1 &
 nohup $GLANCE_DIR/glance --config $GLANCE_DIR/glance.yml >> $GLANCE_DIR/glance.log 2>&1 &
 EOF

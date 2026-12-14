@@ -128,8 +128,8 @@ pages:
               {{ else }}
               <div class="color-highlight">{{ .JSON.String "mail.status_text" }}</div>
               {{ end }}
-              <div class="color-base">last success: {{ .JSON.String "mail.last_success_text" }}</div>
-              <div class="color-base">{{ .JSON.String "mail.next_run_text" }}</div>
+              <div class="color-base">last success: {{ with .JSON.Int "mail.last_success_ts" }}<span data-dynamic-relative-time="{{ . }}"></span> ago{{ else }}never{{ end }}</div>
+              <div class="color-base">next run {{ with .JSON.Int "mail.next_run_ts" }}<span data-dynamic-relative-time="{{ . }}"></span>{{ else }}off{{ end }}</div>
               {{ range .JSON.Array "mail.accounts" }}
               <div class="color-base">{{ .String "name" }} · {{ .Int "messages" }} msgs</div>
               {{ end }}
@@ -145,15 +145,15 @@ pages:
               <div class="color-highlight">{{ .JSON.String "uback.running_text" }}</div>
               <div class="color-base">{{ .JSON.String "uback.progress_text" }}</div>
               {{ with .JSON.String "uback.detail_text" }}<div class="color-base">{{ . }}</div>{{ end }}
-              <div class="color-base">{{ .JSON.String "uback.last_run_text" }}</div>
-              <div class="color-base">last success: {{ .JSON.String "uback.last_success_text" }}</div>
+              <div class="color-base">last run {{ .JSON.String "uback.last_run_status" }}{{ with .JSON.Int "uback.last_run_ts" }} <span data-dynamic-relative-time="{{ . }}"></span> ago{{ end }}</div>
+              <div class="color-base">last success {{ with .JSON.Int "uback.last_success_ts" }}<span data-dynamic-relative-time="{{ . }}"></span> ago{{ else }}never{{ end }}</div>
 
           - type: custom-api
             title: Updates
             cache: 5m
             url: http://127.0.0.1:8089/stats
             template: |
-              <div class="color-highlight">{{ .JSON.String "updates.available_text" }} · checked {{ .JSON.String "updates.checked_at" }}</div>
+              <div class="color-highlight">{{ .JSON.String "updates.available_text" }} · checked {{ with .JSON.Int "updates.checked_ts" }}<span data-dynamic-relative-time="{{ . }}"></span> ago{{ else }}-{{ end }}</div>
               {{ range .JSON.Array "updates.apps" }}
               <div class="{{ if eq (.String "state") "new" }}color-highlight{{ else }}color-base{{ end }}">{{ .String "name" }} {{ .String "current" }}{{ if eq (.String "state") "new" }} → <a class="color-highlight" href="{{ .String "release_url" }}" target="_blank" rel="noreferrer">{{ .String "latest" }}</a>{{ else if eq (.String "state") "unknown" }}{{ with .String "latest" }} (latest {{ . }}){{ end }}{{ end }}</div>
               {{ end }}

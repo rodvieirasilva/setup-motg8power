@@ -55,7 +55,13 @@ waxum session `rodrigo`:
   follows the log as the run happens (`/update/log?offset=` chunks). Through
   Caddy, `/update*` goes to phone-status, so the tab is just `home.arpa/update/live`.
 
-Both are configured in `glance/phone-status.toml`. The waxum token is not in
+Both are configured in `glance/phone-status.toml`.
+
+Times on the dashboard ("last success", "next run", "checked") are rendered by
+Glance's own JS from epoch timestamps (`data-dynamic-relative-time`), so they
+use the browser's clock and read the same in any timezone. The boot script also
+exports `TZ` from the phone's `persist.sys.timezone` for the absolute times in
+the CLI, `/status` replies and logs. The waxum token is not in
 the repo: the boot script `/data/adb/service.d/89-glance.sh` reads
 `SUPERADMIN_TOKEN` from `/data/adb/waxum/.env` and exports it as
 `PHONE_STATUS_WAXUM_TOKEN` (it also exports `SSL_CERT_DIR`, which Go needs on
