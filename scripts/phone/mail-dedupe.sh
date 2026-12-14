@@ -58,6 +58,21 @@ fi
 export XDG_CACHE_HOME="$BASE/state/cache"
 mkdir -p "$XDG_CACHE_HOME"
 
+# Gmail appends a random X-TUID trace header on every fetch, so the same
+# message stored in two folders is never byte-identical and would never be
+# hardlinked. Strip it from the files changed since the last pass (the first
+# pass covers everything); it is Gmail's debug token, not message content.
+MARKER="$BASE/state/fclones-last-strip"
+if [ "$DRY_RUN" = 1 ]; then
+	log "dry run: skipping the X-TUID strip (the estimate undercounts Gmail copies)"
+else
+	[ -f "$MARKER" ] || touch -d '1970-01-01' "$MARKER"
+	log "stripping X-TUID from files changed since $(date -d "@$(stat -c %Y "$MARKER")" '+%Y-%m-%d %H:%M' 2>/dev/null || echo the last pass)"
+	find "$MAILDIR" -type f \( -path '*/cur/*' -o -path '*/new/*' \) ! -name '.*' \
+		-newer "$MARKER" -exec sed -i '/^X-TUID:/d' {} + 2>/dev/null || true
+	touch "$MARKER"
+fi
+
 before="$(df -B1 /data 2>/dev/null | awk 'NR > 1 { print $3; exit }')"
 log "scanning ${#dirs[@]} mailboxes (threads=$THREADS dry-run=$DRY_RUN)"
 if [ "$DRY_RUN" = 1 ]; then
