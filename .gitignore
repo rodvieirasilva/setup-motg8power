@@ -1,6 +1,9 @@
 # Local connection settings (IP, ports, pairing data)
 .env
 
+# Device details (IP, MAC, serial, services, secrets)
+device.local.txt
+
 # Local DHCP reservation tables / MAC lists - never commit
 old-dhcp-reservations.txt
 dhcp-reservations.local
