@@ -43,13 +43,14 @@ PREFIX="${ALERT_PREFIX:-@mail}"
 # JSON-encode the text without depending on jq
 json_text="$(printf '%s' "$text" | python -c 'import json,sys; print(json.dumps(sys.stdin.read()))')"
 
-code="$(curl -s -o /tmp/alert-send.out -w '%{http_code}' \
+resp="$(curl -s -w '\n%{http_code}' \
 	-X POST "$URL/api/v1/sessions/$SESSION/messages/text" \
 	-H "Authorization: Bearer $TOKEN" \
 	-H 'Content-Type: application/json' \
 	-d "{\"to\": \"$GROUP\", \"text\": $json_text}" 2>/dev/null)"
+code="${resp##*$'\n'}"
+body="${resp%$'\n'*}"
 if [ "${code:-000}" != 200 ]; then
-	echo "alert-send: waxum returned HTTP ${code:-000}: $(head -c 200 /tmp/alert-send.out 2>/dev/null)" >&2
+	echo "alert-send: waxum returned HTTP ${code:-000}: ${body:0:200}" >&2
 	exit 1
 fi
-rm -f /tmp/alert-send.out

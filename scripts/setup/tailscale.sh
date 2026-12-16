@@ -39,6 +39,7 @@ cat >"$TMP/90-tailscale.sh" <<EOF
 #!/system/bin/sh
 # Start tailscaled (installed by setup-motog8power)
 sleep 8
+ip rule show | grep -q 'pref 51' || ip rule add pref 51 from all lookup wlan0
 $TS_DIR/tailscaled --tun=tailscale0 \\
   --state=$TS_DIR/tailscaled.state \\
   --socket=$TS_DIR/tailscaled.sock \\

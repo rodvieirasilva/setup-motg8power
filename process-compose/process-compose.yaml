@@ -1,0 +1,146 @@
+# process-compose config for the Moto G8 Power
+# Deployed to /data/adb/process-compose/process-compose.yaml by scripts/setup/install-process-compose.sh
+# Web UI / API: 127.0.0.1:9001 (proxied by Caddy at http://process.home.arpa / http://svcs.mg8.home.arpa)
+#
+# Recovery daemons (root sshd, Termux sshd, adb-tcp) stay in /data/adb/service.d/
+# so SSH/ADB access never depends on process-compose.
+
+version: "0.5"
+
+log_location: /data/adb/process-compose/logs/process-compose.log
+log_level: info
+log_length: 1000
+
+mcp_server:
+  host: "127.0.0.1"
+  port: 9002
+  transport: "sse"
+  expose_control_tools: true
+  trusted_hosts:
+    - "127.0.0.1"
+    - "localhost"
+    - "process.home.arpa"
+    - "process-compose.home.arpa"
+    - "svcs.mg8.home.arpa"
+
+processes:
+  adguardhome:
+    command: /data/adb/adguardhome/AdGuardHome -w /data/adb/adguardhome -c /data/adb/adguardhome/AdGuardHome.yaml --no-check-update
+    working_dir: /data/adb/adguardhome
+    environment:
+      - SSL_CERT_DIR=/system/etc/security/cacerts
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 3000
+        path: /
+      initial_delay_seconds: 1
+      period_seconds: 2
+      timeout_seconds: 2
+      failure_threshold: 15
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  caddy:
+    command: /data/adb/caddy/caddy run --config /data/adb/caddy/Caddyfile --adapter caddyfile
+    working_dir: /data/adb/caddy
+    environment:
+      - HOME=/data/adb/caddy
+      - XDG_DATA_HOME=/data/adb/caddy/data
+      - XDG_CONFIG_HOME=/data/adb/caddy/config
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  tailscaled:
+    command: >-
+      /system/bin/sh -c 'for _ in $(seq 1 30); do
+      ip rule show 2>/dev/null | grep -q "pref 51" && break;
+      ip rule add pref 51 from all lookup wlan0 2>/dev/null;
+      sleep 2;
+      done;
+      exec /data/adb/tailscale/tailscaled --tun=tailscale0 --state=/data/adb/tailscale/tailscaled.state --socket=/data/adb/tailscale/tailscaled.sock --port=41641'
+    working_dir: /data/adb/tailscale
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  waxum:
+    command: >-
+      /system/bin/sh -c 'lock=/data/adb/waxum/whatsapp_sessions/.waxum.lock;
+      btime=$(grep btime /proc/stat | tr -dc 0-9);
+      lmtime=$(stat -c %Y "$lock" 2>/dev/null || echo 0);
+      [ "$lmtime" -lt "$btime" ] && rm -f "$lock";
+      exec /data/adb/waxum/waxum'
+    working_dir: /data/adb/waxum
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 3451
+        path: /health
+      initial_delay_seconds: 1
+      period_seconds: 2
+      timeout_seconds: 2
+      failure_threshold: 15
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  phone-status:
+    command: >-
+      /system/bin/sh -c 'export SSL_CERT_DIR=/system/etc/security/cacerts
+      PHONE_STATUS_WAXUM_TOKEN="$(sed -n "s/^SUPERADMIN_TOKEN=//p" /data/adb/waxum/.env 2>/dev/null)"
+      GITHUB_TOKEN="$(cat /data/adb/glance/github-token 2>/dev/null)"
+      TZ="$(/system/bin/getprop persist.sys.timezone 2>/dev/null || cat /data/property/persist.sys.timezone 2>/dev/null)";
+      exec /data/adb/glance/phone-status serve --config /data/adb/glance/phone-status.toml'
+    working_dir: /data/adb/glance
+    depends_on:
+      adguardhome:
+        condition: process_healthy
+      waxum:
+        condition: process_healthy
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  glance:
+    command: /data/adb/glance/glance --config /data/adb/glance/glance.yml
+    working_dir: /data/adb/glance
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  telegram-mcp:
+    command: /data/adb/telegram-mcp/run.sh
+    working_dir: /data/adb/telegram-mcp
+    environment:
+      - HOME=/data/adb/telegram-mcp
+      - PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
+    availability:
+      restart: always
+      backoff_seconds: 5
+
+  dagu:
+    command: /data/adb/dagu/run-dagu.sh
+    working_dir: /data/adb/dagu
+    environment:
+      - HOME=/data/adb/dagu
+      - DAGU_COORDINATOR_ENABLED=false
+      - PATH=/data/data/com.termux/files/home/.local/bin:/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
+    availability:
+      restart: always
+      backoff_seconds: 5
+
+  battery-guard:
+    command: /data/adb/battery-guard.sh
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  pc-tui-launcher:
+    command: /data/data/com.termux/files/usr/bin/python /data/adb/process-compose/pc-tui-launcher.py
+    working_dir: /data/adb/process-compose
+    availability:
+      restart: always
+      backoff_seconds: 3

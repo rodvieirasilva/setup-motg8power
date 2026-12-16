@@ -1,0 +1,14 @@
+# Dagu job scheduler config for the Moto G8 Power
+# Deployed to /data/adb/dagu/config.yaml by scripts/setup/install-dagu.sh
+# Web UI: 127.0.0.1:8088 (proxied by Caddy at http://jobs.home.arpa)
+
+host: "127.0.0.1"
+port: 8088
+auth:
+  mode: none
+paths:
+  dags_dir: "/data/adb/dagu/dags"
+  log_dir: "/data/adb/dagu/logs"
+  data_dir: "/data/adb/dagu/data"
+  base_config: "/data/adb/dagu/base.yaml"
+tz: "America/Sao_Paulo"

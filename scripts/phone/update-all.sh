@@ -4,8 +4,8 @@
 # Run from Termux:   ua     (or: updateall)
 # From the host:     adb shell su u0_a278 /data/data/com.termux/files/home/bin/ua
 #
-# Updates: Termux packages, AdGuard Home, Caddy.
-# Restarts: DNS (AdGuard Home), web (Caddy).
+# Updates: Termux packages, AdGuard Home, Caddy, telegram-mcp, Dagu, process-compose, Magisk app.
+# Restarts: managed via process-compose.
 #
 # Repo configs (Caddyfile, dns-rewrites.conf, reservations) are applied from
 # the host - see scripts/ops/update-all.sh.
@@ -23,6 +23,8 @@ set -o pipefail
 PREFIX=/data/data/com.termux/files/usr
 AGH_DIR=/data/adb/adguardhome
 CADDY_DIR=/data/adb/caddy
+DAGU_DIR=/data/adb/dagu
+PC_DIR=/data/adb/process-compose
 GH=https://github.com
 RETRIES="${UPDATE_HTTP_RETRIES:-3}"
 RETRY_DELAY="${UPDATE_HTTP_RETRY_DELAY:-2}"
@@ -115,10 +117,10 @@ if [ -n "$agh_latest" ] && [ "$agh_cur" != "$agh_latest" ]; then
 	if curl_gh -fL -o "$TMP/agh.tgz" \
 		"$GH/AdguardTeam/AdGuardHome/releases/download/$agh_latest/AdGuardHome_linux_arm64.tar.gz" &&
 		(cd "$TMP" && tar xzf agh.tgz); then
-		asroot "pkill -x AdGuardHome" || true
+		asroot "$PC_DIR/process-compose process stop adguardhome -p 9001" || pkill -x AdGuardHome || true
 		sleep 1
 		asroot "cp $TMP/AdGuardHome/AdGuardHome $AGH_DIR/AdGuardHome && chmod 755 $AGH_DIR/AdGuardHome"
-		asroot "cd $AGH_DIR; export SSL_CERT_DIR=/system/etc/security/cacerts; nohup $AGH_DIR/AdGuardHome -w $AGH_DIR -c $AGH_DIR/AdGuardHome.yaml --no-check-update >> $AGH_DIR/agh.log 2>&1 &"
+		asroot "$PC_DIR/process-compose process start adguardhome -p 9001" || true
 	else
 		warn "AdGuard Home download failed"
 	fi
@@ -136,10 +138,10 @@ if [ -n "$caddy_latest" ] && [ "$caddy_cur" != "$caddy_latest" ]; then
 	if curl_gh -fL -o "$TMP/caddy.tgz" \
 		"$GH/caddyserver/caddy/releases/download/$caddy_latest/$asset" &&
 		(cd "$TMP" && tar xzf caddy.tgz caddy); then
-		asroot "pkill -x caddy" || true
+		asroot "$PC_DIR/process-compose process stop caddy -p 9001" || pkill -x caddy || true
 		sleep 1
 		asroot "cp $TMP/caddy $CADDY_DIR/caddy && chmod 755 $CADDY_DIR/caddy"
-		asroot "export HOME=$CADDY_DIR XDG_DATA_HOME=$CADDY_DIR/data XDG_CONFIG_HOME=$CADDY_DIR/config; cd $CADDY_DIR; nohup $CADDY_DIR/caddy run --config $CADDY_DIR/Caddyfile --adapter caddyfile >> $CADDY_DIR/caddy.log 2>&1 &"
+		asroot "$PC_DIR/process-compose process start caddy -p 9001" || true
 	else
 		warn "Caddy download failed"
 	fi
@@ -155,15 +157,55 @@ log "checking telegram-mcp"
 TG_DIR=/data/adb/telegram-mcp
 if asroot "test -d $TG_DIR/.git"; then
 	if asroot "cd $TG_DIR && PATH=$PATH HOME=$TG_DIR git -c safe.directory=$TG_DIR pull --ff-only -q && PATH=$PATH HOME=$TG_DIR ANDROID_API_LEVEL=30 uv sync -q"; then
-		asroot "pkill -f 'telegram-mcp --transport http'" || true
-		sleep 1
-		asroot "HOME=$TG_DIR nohup $TG_DIR/run.sh >>$TG_DIR/mcp.log 2>&1 &"
+		asroot "$PC_DIR/process-compose process restart telegram-mcp -p 9001" || true
 		log "telegram-mcp updated and restarted"
 	else
 		warn "telegram-mcp update failed"
 	fi
 else
 	log "telegram-mcp not installed - skipping"
+fi
+
+# --- Dagu ------------------------------------------------------------------
+log "checking Dagu"
+if asroot "test -x $DAGU_DIR/dagu"; then
+	dagu_cur="v$(asroot "$DAGU_DIR/dagu version" 2>/dev/null | head -1 | sed 's/^v//')"
+	dagu_latest="$(latest_tag dagu-org/dagu)"
+	if [ -n "$dagu_latest" ] && [ "$dagu_cur" != "$dagu_latest" ]; then
+		log "Dagu ${dagu_cur:-unknown} -> $dagu_latest"
+		asset="dagu_${dagu_latest#v}_linux_arm64.tar.gz"
+		if curl_gh -fL -o "$TMP/dagu.tgz" \
+			"$GH/dagu-org/dagu/releases/download/$dagu_latest/$asset" &&
+			(cd "$TMP" && tar xzf dagu.tgz dagu); then
+			asroot "$PC_DIR/process-compose process stop dagu -p 9001" || true
+			sleep 1
+			asroot "cp $TMP/dagu $DAGU_DIR/dagu && chmod 755 $DAGU_DIR/dagu"
+			asroot "$PC_DIR/process-compose process start dagu -p 9001" || true
+		else
+			warn "Dagu download failed"
+		fi
+	else
+		log "Dagu up to date (${dagu_cur:-unknown})"
+	fi
+fi
+
+# --- process-compose -------------------------------------------------------
+log "checking process-compose"
+if asroot "test -x $PC_DIR/process-compose"; then
+	pc_cur="v$(asroot "$PC_DIR/process-compose version" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+	pc_latest="$(latest_tag F1bonacc1/process-compose)"
+	if [ -n "$pc_latest" ] && [ "$pc_cur" != "$pc_latest" ]; then
+		log "process-compose ${pc_cur:-unknown} -> $pc_latest"
+		if curl_gh -fL -o "$TMP/pc.tgz" \
+			"$GH/F1bonacc1/process-compose/releases/download/$pc_latest/process-compose_linux_arm64.tar.gz" &&
+			(cd "$TMP" && tar xzf pc.tgz process-compose); then
+			asroot "cp $TMP/process-compose $PC_DIR/process-compose.new && chmod 755 $PC_DIR/process-compose.new && mv $PC_DIR/process-compose.new $PC_DIR/process-compose && sh /data/adb/service.d/80-process-compose.sh"
+		else
+			warn "process-compose download failed"
+		fi
+	else
+		log "process-compose up to date (${pc_cur:-unknown})"
+	fi
 fi
 
 # --- Magisk app ------------------------------------------------------------
@@ -184,4 +226,4 @@ fi
 
 # --- Status ----------------------------------------------------------------
 log "status"
-asroot "ss -tln | grep -E ':(22|53|80|443|3000|8022|8443|853) ' | sort"
+asroot "ss -tln | grep -E ':(22|53|80|443|3000|8022|8088|8443|853|9001) ' | sort"

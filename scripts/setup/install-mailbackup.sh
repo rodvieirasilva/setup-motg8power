@@ -63,7 +63,10 @@ User $user
 AuthMechs XOAUTH2
 PassCmd "XOAUTH_ACCOUNTS=$PHONE_BASE/accounts.json $PHONE_BASE/bin/xoauth.py access $user"
 TLSType IMAPS
-PipelineDepth 1
+# IMAP commands in flight at once (isync default: unlimited). The fetches are
+# latency-bound - a message per round-trip - so this is what makes the initial
+# archive fast; memory cost is a few buffers per slot.
+PipelineDepth 32
 
 IMAPStore $user-remote
 Account $user
@@ -77,7 +80,9 @@ Channel $user
 Far :$user-remote:
 Near :$user-local:
 Patterns *
+Sync Pull
 Create Near
+Remove None
 Expunge None
 SyncState *
 EOF

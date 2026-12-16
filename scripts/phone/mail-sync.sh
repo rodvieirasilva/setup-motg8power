@@ -19,9 +19,14 @@
 # Environment: MAILBACKUP_BASE (default ~/mailbackup),
 # MAIL_ALERT_COOLDOWN (default 6h), MAIL_STALE_AFTER (default 6h),
 # MAIL_SYNC_TIMEOUT (default 50m, split evenly across accounts - cron runs
-# every 15m and flock skips the overlapping runs). A pass that hits the
-# per-account timeout is reported as "partial", not as a failure: the next run
-# continues it.
+# every 15m and flock skips the overlapping runs), MAIL_BATCH (default 2,
+# accounts synced at the same time). A pass that hits the per-account timeout
+# is reported as "partial", not as a failure: the next run continues it.
+#
+# Exit: 0 = everything synced, 1 = a failure (alerted), 3 = partial (a timeout
+# or a transient network drop - the next cron run continues it). Cron passes
+# MAIL_RUN_ONCE=1 so a tick never re-runs the whole pass after a partial one;
+# a manual run keeps retrying so it catches up in one go.
 
 set -u
 set -o pipefail
@@ -41,6 +46,19 @@ XOAUTH="$BASE/bin/xoauth.py"
 TIMEOUT="${MAIL_SYNC_TIMEOUT:-50m}"
 COOLDOWN="${MAIL_ALERT_COOLDOWN:-21600}"
 STALE_AFTER="${MAIL_STALE_AFTER:-21600}"
+# Minimum free space (MiB) required on the Maildir filesystem before syncing.
+# Set to 0 to disable.
+MIN_FREE_MB="${MAIL_MIN_FREE_MB:-2048}"
+# Accounts in flight at once. Each account is its own IMAP connection, so
+# they are independent; 8 cores and ~2-4 GB of RAM on the phone leave room
+# for a handful of mbsync processes.
+BATCH="${MAIL_BATCH:-2}"
+RUN_ONCE="${MAIL_RUN_ONCE:-0}"
+# A manual run retries a partial pass in the same run, up to this many times.
+MAX_RETRIES="${MAIL_MAX_RETRIES:-3}"
+# A timeout or a dropped connection is not a dead token: the next run
+# continues where this one stopped.
+TRANSIENT_RE='timeout|timed out|Broken pipe|reset by peer|unexpected BYE|Connection is closed|Secure connection'
 
 mkdir -p "$STATE"
 
@@ -94,14 +112,25 @@ account_count="$(printf '%s\n' "$ACCOUNT_LIST" | grep -c . || true)"
 [ "$account_count" -gt 0 ] || account_count=1
 PER_ACCOUNT=$(($(duration_secs "$TIMEOUT") / account_count))
 [ "$PER_ACCOUNT" -ge 1 ] || PER_ACCOUNT=1
+# Cap each mbsync invocation below the ~60m OAuth2 access-token TTL so a long
+# run reconnects with a fresh token instead of getting kicked with
+# AccessTokenExpired mid-sync.
+MAX_PER_ACCOUNT="$(duration_secs "${MAIL_MAX_PER_ACCOUNT:-40m}")"
+[ "$PER_ACCOUNT" -le "$MAX_PER_ACCOUNT" ] || PER_ACCOUNT="$MAX_PER_ACCOUNT"
 
 # Never let two syncs overlap: a run that hits the lock just skips.
 exec 9>"$LOCK"
 if ! flock -n 9; then
 	# The holder may be an orphaned mbsync from a killed run (the supervisor
-	# died but the child kept the lock). Recover only when no mail-sync.sh
-	# other than this one is alive, by killing every process that still has
-	# the lock open - that includes stray children, not just mbsync itself.
+	# died but the child kept the lock), or the daily dedupe, which waits for
+	# the same lock and must never be killed.
+	if pgrep -f "$BASE/bin/mail-dedupe\.sh" >/dev/null; then
+		log "the mail dedupe holds the lock - skipping this run"
+		exit 0
+	fi
+	# Recover only when no mail-sync.sh other than this one is alive, by
+	# killing every process that still has the lock open - that includes
+	# stray children, not just mbsync itself.
 	others="$(pgrep -f "$BASE/bin/mail-sync\.sh" | grep -vx "$$" || true)"
 	if [ -z "$others" ]; then
 		for _ in 1 2 3 4 5; do
@@ -131,52 +160,134 @@ fi
 printf '%s %s\n' "$(date +%s)" "$(date '+%Y-%m-%d %H:%M:%S')" >"$STATE/running-since"
 trap 'rm -f "$STATE/running-since"' EXIT
 
+# --- disk headroom guard ----------------------------------------------------
+# Refuse to sync when free space is critically low so mbsync never fills /data
+# to 100% and takes down Android/Termux.
+if [ "$MIN_FREE_MB" -gt 0 ]; then
+	free_mb="$(df -Pm "$BASE" 2>/dev/null | awk 'NR==2 {print $4}')"
+	if [ -n "$free_mb" ] && [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
+		msg="PAUSED (motog8power) - low disk space (${free_mb} MiB free < ${MIN_FREE_MB} MiB required) - run mail-dedupe.sh or free space"
+		log "$msg"
+		printf 'failed %s\n%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$msg" >"$STATUS"
+		alert "$msg" || true
+		exit 1
+	fi
+fi
+
 # --- sync -------------------------------------------------------------------
 # Previous success time - read before this run can overwrite it.
 prev_success="$(cat "$STATE/last-success" 2>/dev/null || echo 0)"
 failed=""
 timed_out=""
 
-run_mbsync() {
-	local acc rc=0 r
+# One mbsync run per account, BATCH accounts at a time. Each writes its own
+# output file so the logs of parallel accounts never interleave.
+run_batch() {
+	local acc
 	: >"$STATE/mbsync.out"
+	rm -f "$STATE"/mbsync.out.* "$STATE"/mbsync.rc.*
 	for acc in $ACCOUNT_LIST; do
-		timeout -k 60 "$PER_ACCOUNT" "$MBSYNC" -c "$BASE/.mbsyncrc" "$acc" >>"$STATE/mbsync.out" 2>&1
-		r=$?
-		[ "$r" -eq 0 ] || rc=$r
+		# Keep at most BATCH mbsync processes in flight (bash's wait -n waits
+		# for any one of the background jobs to finish).
+		while [ "$(jobs -rp | wc -l)" -ge "$BATCH" ]; do
+			wait -n
+		done
+		(
+			timeout -k 60 "$PER_ACCOUNT" "$MBSYNC" -c "$BASE/.mbsyncrc" "$acc" \
+				>"$STATE/mbsync.out.$acc" 2>&1
+			echo "$?" >"$STATE/mbsync.rc.$acc"
+		) &
 	done
-	return "$rc"
+	wait
 }
 
-run_mbsync
-rc=$?
-if [ "$rc" -ne 0 ] && grep -q 'malformed journal' "$STATE/mbsync.out"; then
-	# A killed run leaves a corrupt journal. It only records the in-flight
-	# transaction, so dropping it is safe - mbsync then rescans the mailbox.
-	log "malformed mbsync journal - removing it and retrying"
-	find "$BASE/Maildir" -name '.mbsyncstate.journal' -exec rm -f {} + 2>/dev/null
-	find "$BASE/Maildir" -name '.mbsyncstate.new' -exec rm -f {} + 2>/dev/null
-	run_mbsync
-	rc=$?
-fi
-tail -n 20 "$STATE/mbsync.out" >>"$LOG"
-
-if [ "$rc" -ne 0 ]; then
-	if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-		timed_out="${PER_ACCOUNT}s per account"
-	else
-		failed="$(grep -E 'Error|error|failed|invalid_grant|expired' "$STATE/mbsync.out" | head -n 3 | tr '\n' ' ')"
-		[ -n "$failed" ] || failed="mbsync exit $rc"
+run_once() {
+	local acc out repaired entry jpath jline total_lines
+	rm -f "$STATE"/mbsync.rc.*
+	run_batch
+	if ! grep -q 'malformed journal' "$STATE"/mbsync.out.* 2>/dev/null; then
+		return 0
 	fi
+	# A killed run can leave a truncated last line in .mbsyncstate.journal.
+	# Never delete the whole journal: before a mailbox completes its first full
+	# sync, the journal holds all recorded UIDs, so deleting it forces mbsync
+	# to re-download the entire mailbox. Instead, trim only a truncated trailing
+	# line at EOF and retry.
+	log "malformed mbsync journal - trimming truncated tail and retrying"
+	while IFS= read -r out; do
+		[ -f "$out" ] || continue
+		acc="${out##*/mbsync.out.}"
+		repaired=0
+		while IFS= read -r entry; do
+			jpath="${entry%:*}"
+			jline="${entry##*:}"
+			[ -f "$jpath" ] || continue
+			case "$jline" in '' | *[!0-9]*) continue ;; esac
+			total_lines="$(wc -l <"$jpath" | tr -d ' ')"
+			# wc -l counts newlines; an unterminated trailing line is at total_lines + 1.
+			if [ "$jline" -ge "$total_lines" ] && [ "$jline" -gt 1 ]; then
+				head -n $((jline - 1)) "$jpath" >"$jpath.fixed" && mv "$jpath.fixed" "$jpath"
+				log "trimmed truncated tail line $jline of $jpath"
+				repaired=1
+			else
+				log "journal error at $jpath:$jline (of $total_lines lines) - not deleting; manual check needed"
+			fi
+		done < <(sed -n 's/.*malformed journal entry at //p' "$out")
+		if [ "$repaired" -eq 1 ]; then
+			timeout -k 60 "$PER_ACCOUNT" "$MBSYNC" -c "$BASE/.mbsyncrc" "$acc" >"$STATE/mbsync.out.$acc" 2>&1
+			echo "$?" >"$STATE/mbsync.rc.$acc"
+		fi
+	done < <(grep -l 'malformed journal' "$STATE"/mbsync.out.* 2>/dev/null)
+	return 0
+}
+
+rc_total=0
+attempt=0
+while :; do
+	attempt=$((attempt + 1))
+	run_once
+	rc_total=0
+	timed_out=""
+	partial=0
+	for acc in $ACCOUNT_LIST; do
+		r="$(cat "$STATE/mbsync.rc.$acc" 2>/dev/null || echo 1)"
+		if [ "$r" -eq 124 ] || [ "$r" -eq 137 ]; then
+			timed_out="${PER_ACCOUNT}s per account"
+			partial=1
+		elif [ "$r" -ne 0 ]; then
+			if grep -Eq "$TRANSIENT_RE" "$STATE/mbsync.out.$acc" 2>/dev/null; then
+				partial=1
+			else
+				rc_total=1
+			fi
+		fi
+	done
+	[ "$RUN_ONCE" = 1 ] && break
+	[ "$partial" = 1 ] || break
+	# Retry in this same run until every account is clean (a manual run) - but
+	# bounded: after MAX_RETRIES the pass is reported as partial.
+	[ "$attempt" -ge "$MAX_RETRIES" ] && break
+	log "retrying the accounts that timed out or dropped (attempt $((attempt + 1))/$MAX_RETRIES)"
+done
+for f in "$STATE"/mbsync.out.*; do [ -f "$f" ] && tail -n 20 "$f" >>"$LOG"; done
+
+if [ "$rc_total" -ne 0 ]; then
+	failed="$(grep -hE 'Error|error|failed|invalid_grant|expired' "$STATE"/mbsync.out.* 2>/dev/null | head -n 3 | tr '\n' ' ')"
+	[ -n "$failed" ] || failed="mbsync exit $rc_total"
 fi
+rm -f "$STATE"/mbsync.out.* "$STATE"/mbsync.rc.*
 
 # --- token check ------------------------------------------------------------
 # Check every account even when mbsync only reported one failure, so the alert
-# names all the dead logins.
+# names all the dead logins. A network timeout is not a dead token.
 token_errors=""
 while IFS= read -r user; do
 	[ -n "$user" ] || continue
 	if ! err="$(XOAUTH_ACCOUNTS="$ACCOUNTS" "$XOAUTH" access "$user" 2>&1 >/dev/null)"; then
+		if grep -Eqi "$TRANSIENT_RE" <<<"$err"; then
+			warn "token check for $user timed out (network) - not counted"
+			continue
+		fi
 		token_errors="$token_errors$user: $(printf '%s' "$err" | tail -n 1 | cut -c1-100) "
 	fi
 done < <(python -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))))' "$ACCOUNTS" 2>/dev/null)
@@ -184,7 +295,7 @@ done < <(python -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1])
 now="$(date +%s)"
 
 if [ -n "$failed" ] || [ -n "$token_errors" ]; then
-	msg="mail backup FAILED on motog8power"
+	msg="FAILED (motog8power)"
 	[ -n "$failed" ] && msg="$msg - sync: ${failed:0:280}"
 	[ -n "$token_errors" ] && msg="$msg - tokens: ${token_errors:0:380}"
 	if [ -n "$token_errors" ]; then
@@ -198,13 +309,13 @@ if [ -n "$failed" ] || [ -n "$token_errors" ]; then
 	exit 1
 fi
 
-# A timeout only means the per-account slice was not enough for this pass - the
-# next run continues where this one stopped. Report it as partial, not failed.
-if [ -n "$timed_out" ]; then
-	printf 'partial %s\nsync timed out (%s) - it continues on the next run\n' \
-		"$(date '+%Y-%m-%d %H:%M:%S')" "$timed_out" >"$STATUS"
-	log "sync partial - timed out after $timed_out, continues on the next run"
-	exit 0
+# A timeout or a network drop only means this pass was not enough - the next
+# run continues where this one stopped. Report it as partial, not failed.
+if [ -n "$timed_out" ] || [ "$partial" = 1 ]; then
+	printf 'partial %s\nsync incomplete (%s) - it continues on the next run\n' \
+		"$(date '+%Y-%m-%d %H:%M:%S')" "${timed_out:-a connection dropped}" >"$STATUS"
+	log "sync partial (${timed_out:-a connection dropped}), continues on the next run"
+	exit 3
 fi
 
 count="$(find "$BASE/Maildir" -type f -path '*/cur/*' 2>/dev/null | wc -l)"
@@ -216,6 +327,6 @@ log "sync ok - $count archived messages"
 # STALE_AFTER, the backup had silently stopped (cron dead, phone off) - the
 # exact case a failure alert never catches.
 if [ "$prev_success" -gt 0 ] && [ $((now - prev_success)) -gt "$STALE_AFTER" ]; then
-	alert "mail backup on motog8power was stale for $(((now - prev_success) / 3600))h (last success $(date -d "@$prev_success" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$prev_success")) - check cron/mbsync" || true
+	alert "stale (motog8power) for $(((now - prev_success) / 3600))h (last success $(date -d "@$prev_success" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$prev_success")) - check cron/mbsync" || true
 fi
 date +%s >"$STATE/last-success"

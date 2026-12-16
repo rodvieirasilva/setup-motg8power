@@ -11,7 +11,7 @@
 
 {
 	admin 127.0.0.1:2019 {
-		origins caddy.home.arpa
+		origins caddy.home.arpa 127.0.0.1:2019
 	}
 	http_port 80
 	https_port 443
@@ -33,6 +33,160 @@ caddy.home.arpa {
 
 http://caddy.home.arpa {
 	reverse_proxy 127.0.0.1:2019
+}
+
+jobs.home.arpa, dagu.home.arpa {
+	tls internal
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		reverse_proxy 127.0.0.1:8088 {
+			header_up Host 127.0.0.1:8088
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8088
+	}
+}
+
+http://jobs.home.arpa, http://dagu.home.arpa {
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		reverse_proxy 127.0.0.1:8088 {
+			header_up Host 127.0.0.1:8088
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8088
+	}
+}
+
+process.home.arpa, process.local, process-compose.home.arpa, process-compose.local, services.motog8power.home.arpa, services.motog8power.local, svcs.motog8power.home.arpa, svcs.motog8power.local, svcs.mg8.home.arpa, svcs.mg8.local, svcs.lab.home.arpa, svcs.lab.local {
+	tls internal
+	@mcp path /sse /message*
+	handle @mcp {
+		reverse_proxy 127.0.0.1:9002 {
+			header_up Host 127.0.0.1:9002
+		}
+	}
+	@tui_start path /tui
+	handle @tui_start {
+		rewrite * /start/phone
+		reverse_proxy 127.0.0.1:9003
+	}
+	@tui path /tui/*
+	handle @tui {
+		reverse_proxy 127.0.0.1:9011
+	}
+	handle {
+		reverse_proxy 127.0.0.1:9001
+	}
+}
+
+http://process.home.arpa, http://process.local, http://process-compose.home.arpa, http://process-compose.local, http://services.motog8power.home.arpa, http://services.motog8power.local, http://svcs.motog8power.home.arpa, http://svcs.motog8power.local, http://svcs.mg8.home.arpa, http://svcs.mg8.local, http://svcs.lab.home.arpa, http://svcs.lab.local {
+	@mcp path /sse /message*
+	handle @mcp {
+		reverse_proxy 127.0.0.1:9002 {
+			header_up Host 127.0.0.1:9002
+		}
+	}
+	@tui_start path /tui
+	handle @tui_start {
+		rewrite * /start/phone
+		reverse_proxy 127.0.0.1:9003
+	}
+	@tui path /tui/*
+	handle @tui {
+		reverse_proxy 127.0.0.1:9011
+	}
+	handle {
+		reverse_proxy 127.0.0.1:9001
+	}
+}
+
+svcs.nas.home.arpa, svcs.nas.local, process.nas.home.arpa, process.nas.local {
+	tls internal
+	@mcp path /sse /message*
+	handle @mcp {
+		reverse_proxy 192.168.15.18:9002 {
+			header_up Host 127.0.0.1:9002
+		}
+	}
+	@tui_start path /tui
+	handle @tui_start {
+		rewrite * /start/nas
+		reverse_proxy 127.0.0.1:9003
+	}
+	@tui path /tui/*
+	handle @tui {
+		reverse_proxy 127.0.0.1:9012
+	}
+	handle {
+		reverse_proxy 192.168.15.18:9001
+	}
+}
+
+http://svcs.nas.home.arpa, http://svcs.nas.local, http://process.nas.home.arpa, http://process.nas.local {
+	@mcp path /sse /message*
+	handle @mcp {
+		reverse_proxy 192.168.15.18:9002 {
+			header_up Host 127.0.0.1:9002
+		}
+	}
+	@tui_start path /tui
+	handle @tui_start {
+		rewrite * /start/nas
+		reverse_proxy 127.0.0.1:9003
+	}
+	@tui path /tui/*
+	handle @tui {
+		reverse_proxy 127.0.0.1:9012
+	}
+	handle {
+		reverse_proxy 192.168.15.18:9001
+	}
+}
+
+svcs.dragonboard.home.arpa, svcs.dragonboard.local, process.dragonboard.home.arpa, process.dragonboard.local {
+	tls internal
+	@mcp path /sse /message*
+	handle @mcp {
+		reverse_proxy 192.168.15.96:9002 {
+			header_up Host 127.0.0.1:9002
+		}
+	}
+	@tui_start path /tui
+	handle @tui_start {
+		rewrite * /start/dragonboard
+		reverse_proxy 127.0.0.1:9003
+	}
+	@tui path /tui/*
+	handle @tui {
+		reverse_proxy 127.0.0.1:9013
+	}
+	handle {
+		reverse_proxy 192.168.15.96:9001
+	}
+}
+
+http://svcs.dragonboard.home.arpa, http://svcs.dragonboard.local, http://process.dragonboard.home.arpa, http://process.dragonboard.local {
+	@mcp path /sse /message*
+	handle @mcp {
+		reverse_proxy 192.168.15.96:9002 {
+			header_up Host 127.0.0.1:9002
+		}
+	}
+	@tui_start path /tui
+	handle @tui_start {
+		rewrite * /start/dragonboard
+		reverse_proxy 127.0.0.1:9003
+	}
+	@tui path /tui/*
+	handle @tui {
+		reverse_proxy 127.0.0.1:9013
+	}
+	handle {
+		reverse_proxy 192.168.15.96:9001
+	}
 }
 
 proxy.home.arpa {

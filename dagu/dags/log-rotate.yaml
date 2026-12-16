@@ -1,0 +1,21 @@
+# Daily log truncation for Magisk boot services that append with >>.
+# Keeps /data from filling up over months of 24/7 uptime.
+
+schedule: "0 3 * * *"
+max_active_runs: 1
+steps:
+  - name: rotate-logs
+    run: |
+      for f in \
+        /data/adb/adguard/agh.log \
+        /data/adb/caddy/caddy.log \
+        /data/adb/glance/stats.log \
+        /data/adb/glance/glance.log \
+        /data/adb/waxum/waxum.log \
+        /data/adb/tailscale/tailscaled.log \
+        /data/data/com.termux/files/home/mailbackup/state/cron.log; do
+        if [ -f "$f" ] && [ "$(wc -l <"$f")" -gt 4000 ]; then
+          tail -n 2000 "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+          echo "truncated $f"
+        fi
+      done

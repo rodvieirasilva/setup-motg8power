@@ -1,0 +1,16 @@
+# Incremental pull-only mail backup (every 15 minutes).
+# Partial passes (exit 3) are normal when a long mailbox hits the 40m cap and
+# continue on the next tick. Detailed token/disk/stale alerts are sent by
+# mail-sync.sh with @mail prefix and cooldown.
+
+schedule: "*/15 * * * *"
+max_active_runs: 1
+env:
+  - MAIL_RUN_ONCE: "1"
+steps:
+  - name: sync
+    run: |
+      rc=0
+      /data/adb/mailbackup/run-mail-sync.sh || rc=$?
+      [ "$rc" -eq 3 ] && exit 0
+      exit "$rc"

@@ -24,7 +24,7 @@ done
 [[ -f "$FILE" ]] || die "reservations file not found: $FILE"
 require_cmd python3
 
-python3 "$REPO_ROOT/scripts/find_names.py" \
+python3 "$REPO_ROOT/scripts/tools/find_names.py" \
 	--file "$FILE" \
 	--agh-url "$AGH_URL" \
 	--agh-user "$DNS_UI_USER" \

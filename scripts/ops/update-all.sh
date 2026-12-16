@@ -94,6 +94,15 @@ else
 	"$REPO_ROOT/scripts/setup/install-mbsync.sh" || warn "mbsync update failed"
 fi
 
+log "checking Dagu"
+"$REPO_ROOT/scripts/setup/install-dagu.sh" || warn "Dagu deploy failed"
+
+log "checking battery-guard"
+"$REPO_ROOT/scripts/setup/install-battery-guard.sh" || warn "battery-guard deploy failed"
+
+log "checking process-compose"
+"$REPO_ROOT/scripts/setup/install-process-compose.sh" || warn "process-compose deploy failed"
+
 log "checks"
 adb_dev shell "getprop ro.product.model" | tr -d '\r'
 log "  adb:      $ADB_SERIAL"

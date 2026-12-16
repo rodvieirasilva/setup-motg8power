@@ -1,0 +1,5 @@
+# Base DAG config inherited by every DAG in /data/adb/dagu/dags.
+# Deployed to /data/adb/dagu/base.yaml by scripts/setup/install-dagu.sh.
+# Global failure alerts are configured via Dagu's Notification Channels UI
+# (channel "waxum-whatsapp" + global route for event "dag.run.failed").
+{}

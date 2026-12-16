@@ -8,7 +8,8 @@ of on a laptop.
 | --- | --- |
 | Fetcher | `mbsync` (isync) built on the phone from `submodules/isync` |
 | Auth | OAuth2/XOAUTH2 with refresh tokens taken from Thunderbird |
-| Schedule | cron every 15 minutes in Termux, which starts the sync as root (`mail-sync.crontab`) |
+| Schedule | cron every 15 minutes in Termux, which starts the sync as root (`mail-sync.crontab`); the dedupe runs every 6 hours |
+| Parallel | 2 accounts at a time (`MAIL_BATCH`), 32 IMAP commands in flight each (`PipelineDepth`) |
 | Archive | `/data/adb/mailbackup/Maildir/<account>/` (root-only, so UBack can back it up) |
 | State | `/data/adb/mailbackup/state/{status,mail-sync.log,last-alert}` |
 | Alerts | WhatsApp via waxum to the homelab group when a sync fails |
@@ -36,7 +37,7 @@ phone pays once per unique message while the structure stays complete.
 ## Hardlink dedupe
 
 Gmail's label folders store the same message many times. `mail-dedupe.sh`
-(installed to `/data/adb/mailbackup/bin`, daily cron at 04:30) runs `fclones`
+(installed to `/data/adb/mailbackup/bin`, cron every 6 hours) runs `fclones`
 over `cur/` and `new/` only - never `tmp/`, dotfiles or empty files - with a
 persistent hash cache in `state/cache`, replacing identical files with
 hardlinks. It waits on the same flock as the sync, so it never runs while

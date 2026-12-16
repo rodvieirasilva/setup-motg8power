@@ -12,6 +12,8 @@
 #   5. last success 7h ago          -> staleness alert
 #   6. orphaned mbsync holds lock    -> recovered, sync runs
 #   7. dead token while sync is ok   -> status failed naming the account
+#   8. two accounts                  -> both get their own mbsync run
+#   9. dedupe holds the lock         -> sync skips, the dedupe is not killed
 #
 # Usage: scripts/test/test-mail-sync.sh [ITERATIONS]   (default 3)
 
@@ -58,8 +60,8 @@ fail) echo "Error: connection lost" >&2; exit 3 ;;
 journal)
 	if [ ! -f "$HOME/journal-once" ]; then
 		touch "$HOME/journal-once"
-		echo "partial" >"$HOME/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal"
-		echo "Error: malformed journal entry at $HOME/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal:42" >&2
+		printf ':1:1\n+ 1 1\n- 0 2' >"$HOME/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal"
+		echo "Error: malformed journal entry at $HOME/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal:3" >&2
 		exit 1
 	fi
 	echo "sync ok"
@@ -84,7 +86,7 @@ EOF
 }
 
 run_sync() { # [extra env...]
-	env HOME="$SANDBOX" MAIL_SYNC_TIMEOUT="${TIMEOUT_SECS}s" "$@" \
+	env HOME="$SANDBOX" MBSYNC_BIN="$SANDBOX/.local/bin/mbsync" MAIL_SYNC_TIMEOUT="${TIMEOUT_SECS}s" "$@" \
 		bash "$MAIL_SYNC" >/dev/null 2>&1
 }
 
@@ -158,12 +160,13 @@ for i in $(seq 1 "$ITERATIONS"); do
 	check "orphan is gone" bash -c "! kill -0 $orphan 2>/dev/null"
 	check "lock released after recovery" lock_free
 
-	# 8. corrupt journal from a killed run: removed and retried once
+	# 8. corrupt journal tail from a killed run: trimmed (not deleted) and retried once
 	echo journal >"$SANDBOX/mbsync.mode"
 	run_sync MAIL_ALERT_COOLDOWN=0
 	check "corrupt journal is recovered" status_has '^ok'
 	check "journal recovery is logged" log_has 'malformed mbsync journal'
-	check "corrupt journal file is gone" test ! -f "$SANDBOX/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal"
+	check "journal file is preserved (not deleted)" test -f "$SANDBOX/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal"
+	check "valid journal lines are kept" test "$(wc -l <"$SANDBOX/mailbackup/Maildir/a@example.com/INBOX/.mbsyncstate.journal" | tr -d ' ')" -eq 2
 
 	# 9. dead token while the sync itself succeeds
 	touch "$SANDBOX/token-fail"
@@ -178,6 +181,30 @@ for i in $(seq 1 "$ITERATIONS"); do
 		>"$SANDBOX/mailbackup/accounts.json"
 	run_sync MAIL_ALERT_COOLDOWN=0
 	check "both accounts are synced" grep -q 'b@example.com' "$SANDBOX/mbsync.calls"
+
+	# 11. the dedupe holds the lock: skip, and never kill it
+	rm -f "$SANDBOX/mbsync.calls"
+	cp "$REPO_ROOT/scripts/phone/mail-dedupe.sh" "$SANDBOX/mailbackup/bin/mail-dedupe.sh"
+	(
+		exec 9>"$SANDBOX/mailbackup/state/mail-sync.lock"
+		flock 9
+		exec -a "$SANDBOX/mailbackup/bin/mail-dedupe.sh" sleep 30
+	) &
+	dedupe=$!
+	sleep 1
+	run_sync MAIL_ALERT_COOLDOWN=0
+	check "dedupe holder is not killed" kill -0 "$dedupe"
+	check "dedupe lock is logged" log_has 'the mail dedupe holds the lock'
+	check "dedupe lock skips the sync" test ! -s "$SANDBOX/mbsync.calls"
+	kill "$dedupe" 2>/dev/null
+	wait "$dedupe" 2>/dev/null
+
+	# 12. low disk space guard: refuses to run mbsync and alerts
+	rm -f "$SANDBOX/mbsync.calls" "$SANDBOX/alerts.log"
+	run_sync MAIL_ALERT_COOLDOWN=0 MAIL_MIN_FREE_MB=999999999
+	check "low disk writes failed status" status_has 'low disk space'
+	check "low disk skips mbsync" test ! -s "$SANDBOX/mbsync.calls"
+	check "low disk sends an alert" alerts_has 'low disk space'
 
 	[ "${KEEP:-0}" = 1 ] || rm -rf "$SANDBOX"
 done

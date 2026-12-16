@@ -151,6 +151,18 @@ run = "./scripts/test/test-maildir-check.sh"
 description = "Verify the mail archive on the NAS against the phone"
 run = "./scripts/check/check-nas-mail.sh"
 
+[tasks.battery-guard-install]
+description = "Install the 55%-70% battery charge-limit daemon on the phone"
+run = "./scripts/setup/install-battery-guard.sh"
+
+[tasks.dagu-install]
+description = "Install Dagu job scheduler and DAGs on the phone"
+run = "./scripts/setup/install-dagu.sh"
+
+[tasks.process-compose-install]
+description = "Install process-compose process manager on the phone"
+run = "./scripts/setup/install-process-compose.sh"
+
 [tasks.up]
 description = "Update everything: repo, DNS binary/config, then run checks"
 alias = "u"

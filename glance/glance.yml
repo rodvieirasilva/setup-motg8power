@@ -6,6 +6,10 @@ server:
   port: 8085
   assets-path: /data/adb/glance/assets
 
+document:
+  head: |
+    <script>document.title = "RJLab - " + document.title;</script>
+
 branding:
   logo-url: /assets/rj-logo.png?v=4
   favicon-url: /assets/rj-favicon.png
@@ -22,12 +26,41 @@ theme:
 
 pages:
   - name: Home
+    slug: home
     columns:
       - size: full
         widgets:
           - type: bookmarks
             groups:
-              - title: Web services
+              - title: Process & Jobs
+                links:
+                  - title: Jobs (Dagu)
+                    url: http://jobs.home.arpa
+                    icon: mdi:calendar-clock
+                  - title: Process Motog8
+                    url: http://process.home.arpa/tui
+                    icon: mdi:cog-play
+                  - title: Process Ryzen
+                    url: http://process.nas.home.arpa/tui
+                    icon: mdi:cog-play
+                  - title: Process Dragonboard
+                    url: http://process.dragonboard.home.arpa/tui
+                    icon: mdi:cog-play
+              - title: Messaging & Media
+                links:
+                  - title: waxum (WhatsApp API)
+                    url: http://waxum.home.arpa
+                    icon: si:whatsapp
+                  - title: mymessages
+                    url: http://mymessages.home.arpa
+                    icon: mdi:message-text
+                  - title: Telegram MCP
+                    url: http://telegram.home.arpa/mcp
+                    icon: si:telegram
+                  - title: Smooth IPTV
+                    url: http://dragonboard.local:8080
+                    icon: mdi:television-play
+              - title: Infrastructure & DNS
                 links:
                   - title: AdGuard Home
                     url: http://dns.home.arpa
@@ -38,12 +71,6 @@ pages:
                   - title: Proxy (homelab main)
                     url: http://proxy.home.arpa
                     icon: mdi:swap-horizontal
-                  - title: waxum (WhatsApp API)
-                    url: http://waxum.home.arpa
-                    icon: si:whatsapp
-                  - title: Telegram MCP
-                    url: http://telegram.home.arpa/mcp
-                    icon: si:telegram
               - title: Network
                 links:
                   - title: Router (HGU)
@@ -60,18 +87,10 @@ pages:
                 label: São Paulo
 
   - name: Services
+    slug: services
     columns:
       - size: full
         widgets:
-          - type: custom-api
-            title: Ports
-            cache: 15s
-            url: http://127.0.0.1:8089/stats
-            template: |
-              {{ range .JSON.Array "services" }}
-              <div class="color-base">{{ .String "name" }} ({{ .Int "port" }}) {{ if .Bool "up" }}<span class="color-positive">up</span>{{ else }}<span class="color-negative">down</span>{{ end }}</div>
-              {{ end }}
-
           - type: monitor
             cache: 1m
             title: Services
@@ -80,25 +99,78 @@ pages:
                 url: http://dns.home.arpa
                 icon: si:adguard
                 alt-status-codes: [302]
+                timeout: 5s
               - title: Caddy admin
                 url: http://caddy.home.arpa/config/
                 icon: si:caddy
+                timeout: 5s
+              - title: Jobs (Dagu)
+                url: http://jobs.home.arpa
+                icon: mdi:calendar-clock
+                timeout: 5s
+              - title: Process Motog8
+                url: http://process.home.arpa/tui
+                check-url: http://127.0.0.1:9001/processes
+                icon: mdi:cog-play
+                timeout: 5s
+              - title: Process Ryzen
+                url: http://process.nas.home.arpa/tui
+                check-url: http://ryzen.local:9001/processes
+                icon: mdi:cog-play
+                timeout: 5s
+              - title: Process Dragonboard
+                url: http://process.dragonboard.home.arpa/tui
+                check-url: http://dragonboard.local:9001/processes
+                icon: mdi:cog-play
+                timeout: 5s
               - title: waxum
                 url: http://waxum.home.arpa
                 icon: si:whatsapp
                 alt-status-codes: [303]
+                timeout: 5s
               - title: Telegram MCP
                 url: http://telegram.home.arpa/mcp
                 icon: si:telegram
                 alt-status-codes: [401]
+                timeout: 5s
               - title: Router
                 url: http://router.home.arpa
                 icon: mdi:router-wireless
+                timeout: 5s
               - title: This server
                 url: http://motog8power.home.arpa
                 icon: mdi:cellphone
+                timeout: 5s
+
+          - type: custom-api
+            title: Process Motog8
+            cache: 15s
+            url: http://127.0.0.1:9001/processes
+            template: |
+              {{ range .JSON.Array "data" }}
+              <div class="color-base">{{ .String "name" }} · {{ if .Bool "is_running" }}<span class="color-positive">{{ .String "status" }}</span>{{ else }}<span class="color-negative">{{ .String "status" }}</span>{{ end }} · pid {{ .Int "pid" }} · {{ div (.Int "mem") 1048576 }} MB{{ with .Int "restarts" }} · {{ . }} restarts{{ end }} · {{ .String "system_time" }}</div>
+              {{ end }}
+
+          - type: custom-api
+            title: Process Ryzen
+            cache: 15s
+            url: http://ryzen.local:9001/processes
+            template: |
+              {{ range .JSON.Array "data" }}
+              <div class="color-base">{{ .String "name" }} · {{ if .Bool "is_running" }}<span class="color-positive">{{ .String "status" }}</span>{{ else }}<span class="color-negative">{{ .String "status" }}</span>{{ end }} · pid {{ .Int "pid" }} · {{ div (.Int "mem") 1048576 }} MB{{ with .Int "restarts" }} · {{ . }} restarts{{ end }} · {{ .String "system_time" }}</div>
+              {{ end }}
+
+          - type: custom-api
+            title: Process Dragonboard
+            cache: 15s
+            url: http://dragonboard.local:9001/processes
+            template: |
+              {{ range .JSON.Array "data" }}
+              <div class="color-base">{{ .String "name" }} · {{ if .Bool "is_running" }}<span class="color-positive">{{ .String "status" }}</span>{{ else }}<span class="color-negative">{{ .String "status" }}</span>{{ end }} · pid {{ .Int "pid" }} · {{ div (.Int "mem") 1048576 }} MB{{ with .Int "restarts" }} · {{ . }} restarts{{ end }} · {{ .String "system_time" }}</div>
+              {{ end }}
 
   - name: Status
+    slug: status
     columns:
       - size: full
         widgets:

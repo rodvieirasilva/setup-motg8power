@@ -22,7 +22,7 @@ group = "120363415340426189@g.us"
 command = "/status"
 command_match = "exact"
 # Other services share this waxum session: tag our messages.
-prefix = "@phone-status"
+prefix = "@status"
 # waxum does not push webhooks for messages sent through its own API, so the
 # group is also polled to catch a /status typed from the operator's account.
 poll_interval = "30s"
@@ -71,3 +71,108 @@ refresh_interval = "15s"
 update_source = "github"
 update_repo = "rodvieirasilva/uback"
 update_check_interval = "24h"
+
+# TCP services reported in /stats and WhatsApp /status (replaces built-in defaults).
+[[services]]
+name = "SSH"
+host = "127.0.0.1"
+port = 22
+
+[[services]]
+name = "Termux SSH"
+host = "127.0.0.1"
+port = 8022
+
+[[services]]
+name = "DNS"
+host = "127.0.0.1"
+port = 53
+
+[[services]]
+name = "Caddy HTTP"
+host = "127.0.0.1"
+port = 80
+
+[[services]]
+name = "Caddy HTTPS"
+host = "127.0.0.1"
+port = 443
+
+[[services]]
+name = "AdGuard UI"
+host = "127.0.0.1"
+port = 3000
+
+[[services]]
+name = "waxum"
+host = "127.0.0.1"
+port = 3451
+
+[[services]]
+name = "telegram-mcp"
+host = "127.0.0.1"
+port = 8765
+
+[[services]]
+name = "Glance"
+host = "127.0.0.1"
+port = 8085
+
+[[services]]
+name = "Dagu"
+host = "127.0.0.1"
+port = 8088
+
+[[services]]
+name = "process-compose"
+host = "127.0.0.1"
+port = 9001
+
+# Release checks shown in Glance Updates widget (replaces built-in defaults).
+[[checks]]
+name = "AdGuard Home"
+source = "github"
+repo = "AdguardTeam/AdGuardHome"
+command = ["/data/adb/adguardhome/AdGuardHome", "--version"]
+
+[[checks]]
+name = "Caddy"
+source = "github"
+repo = "caddyserver/caddy"
+command = ["/data/adb/caddy/caddy", "version"]
+
+[[checks]]
+name = "Glance"
+source = "github"
+repo = "glanceapp/glance"
+version_file = "/data/adb/glance/VERSION"
+
+[[checks]]
+name = "waxum"
+source = "github"
+repo = "imtaqin/waxum"
+version_file = "/data/adb/waxum/VERSION"
+
+[[checks]]
+name = "telegram-mcp"
+source = "github"
+repo = "chigwell/telegram-mcp"
+version_file = "/data/adb/telegram-mcp/pyproject.toml"
+
+[[checks]]
+name = "Dagu"
+source = "github"
+repo = "dagu-org/dagu"
+command = ["/data/adb/dagu/dagu", "version"]
+
+[[checks]]
+name = "process-compose"
+source = "github"
+repo = "F1bonacc1/process-compose"
+command = ["/data/adb/process-compose/process-compose", "version"]
+
+[[checks]]
+name = "Magisk"
+source = "github"
+repo = "topjohnwu/Magisk"
+command = ["/system/xbin/magisk", "-v"]

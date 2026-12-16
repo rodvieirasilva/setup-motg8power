@@ -1,0 +1,7 @@
+# Hardlink-dedupe Gmail label copies in /data/adb/mailbackup/Maildir every 6h.
+
+schedule: "30 */6 * * *"
+max_active_runs: 1
+steps:
+  - name: dedupe
+    run: /data/adb/mailbackup/bin/mail-dedupe.sh
