@@ -68,14 +68,9 @@ process.home.arpa, process.local, process-compose.home.arpa, process-compose.loc
 			header_up Host 127.0.0.1:9002
 		}
 	}
-	@tui_start path /tui
-	handle @tui_start {
-		rewrite * /start/phone
-		reverse_proxy 127.0.0.1:9003
-	}
-	@tui path /tui/*
+	@tui path /tui /tui/*
 	handle @tui {
-		reverse_proxy 127.0.0.1:9011
+		redir http://processes.home.arpa 302
 	}
 	handle {
 		reverse_proxy 127.0.0.1:9001
@@ -89,18 +84,22 @@ http://process.home.arpa, http://process.local, http://process-compose.home.arpa
 			header_up Host 127.0.0.1:9002
 		}
 	}
-	@tui_start path /tui
-	handle @tui_start {
-		rewrite * /start/phone
-		reverse_proxy 127.0.0.1:9003
-	}
-	@tui path /tui/*
+	@tui path /tui /tui/*
 	handle @tui {
-		reverse_proxy 127.0.0.1:9011
+		redir http://processes.home.arpa 302
 	}
 	handle {
 		reverse_proxy 127.0.0.1:9001
 	}
+}
+
+processes.home.arpa, processes.local, pc-webui.home.arpa, pc-webui.local, webui.home.arpa, webui.local {
+	tls internal
+	reverse_proxy 127.0.0.1:18081
+}
+
+http://processes.home.arpa, http://processes.local, http://pc-webui.home.arpa, http://pc-webui.local, http://webui.home.arpa, http://webui.local {
+	reverse_proxy 127.0.0.1:18081
 }
 
 svcs.nas.home.arpa, svcs.nas.local, process.nas.home.arpa, process.nas.local {
@@ -111,14 +110,9 @@ svcs.nas.home.arpa, svcs.nas.local, process.nas.home.arpa, process.nas.local {
 			header_up Host 127.0.0.1:9002
 		}
 	}
-	@tui_start path /tui
-	handle @tui_start {
-		rewrite * /start/nas
-		reverse_proxy 127.0.0.1:9003
-	}
-	@tui path /tui/*
+	@tui path /tui /tui/*
 	handle @tui {
-		reverse_proxy 127.0.0.1:9012
+		redir http://processes.home.arpa 302
 	}
 	handle {
 		reverse_proxy 192.168.15.18:9001
@@ -132,14 +126,9 @@ http://svcs.nas.home.arpa, http://svcs.nas.local, http://process.nas.home.arpa, 
 			header_up Host 127.0.0.1:9002
 		}
 	}
-	@tui_start path /tui
-	handle @tui_start {
-		rewrite * /start/nas
-		reverse_proxy 127.0.0.1:9003
-	}
-	@tui path /tui/*
+	@tui path /tui /tui/*
 	handle @tui {
-		reverse_proxy 127.0.0.1:9012
+		redir http://processes.home.arpa 302
 	}
 	handle {
 		reverse_proxy 192.168.15.18:9001
@@ -154,14 +143,9 @@ svcs.dragonboard.home.arpa, svcs.dragonboard.local, process.dragonboard.home.arp
 			header_up Host 127.0.0.1:9002
 		}
 	}
-	@tui_start path /tui
-	handle @tui_start {
-		rewrite * /start/dragonboard
-		reverse_proxy 127.0.0.1:9003
-	}
-	@tui path /tui/*
+	@tui path /tui /tui/*
 	handle @tui {
-		reverse_proxy 127.0.0.1:9013
+		redir http://processes.home.arpa 302
 	}
 	handle {
 		reverse_proxy 192.168.15.96:9001
@@ -175,14 +159,9 @@ http://svcs.dragonboard.home.arpa, http://svcs.dragonboard.local, http://process
 			header_up Host 127.0.0.1:9002
 		}
 	}
-	@tui_start path /tui
-	handle @tui_start {
-		rewrite * /start/dragonboard
-		reverse_proxy 127.0.0.1:9003
-	}
-	@tui path /tui/*
+	@tui path /tui /tui/*
 	handle @tui {
-		reverse_proxy 127.0.0.1:9013
+		redir http://processes.home.arpa 302
 	}
 	handle {
 		reverse_proxy 192.168.15.96:9001
@@ -232,6 +211,19 @@ waxum.home.arpa {
 
 http://waxum.home.arpa {
 	reverse_proxy 127.0.0.1:3451
+}
+
+iptv.home.arpa, iptv.local, tv.home.arpa, tv.local, smooth-iptv.home.arpa, smooth-iptv.local, smooth.home.arpa, smooth.local {
+	tls internal
+	reverse_proxy 192.168.15.96:8080 {
+		flush_interval -1
+	}
+}
+
+http://iptv.home.arpa, http://iptv.local, http://tv.home.arpa, http://tv.local, http://smooth-iptv.home.arpa, http://smooth-iptv.local, http://smooth.home.arpa, http://smooth.local {
+	reverse_proxy 192.168.15.96:8080 {
+		flush_interval -1
+	}
 }
 
 home.arpa, motog8power.home.arpa, local.home.arpa, lab.home.arpa, rj.home.lab {

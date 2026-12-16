@@ -52,7 +52,6 @@ EOF
 log "installing process-compose $VERSION to $PC_DIR"
 adb_dev push "$BUILD_DIR/process-compose" /data/local/tmp/process-compose >/dev/null
 adb_dev push "$REPO_ROOT/process-compose/process-compose.yaml" /data/local/tmp/process-compose.yaml >/dev/null
-adb_dev push "$REPO_ROOT/scripts/phone/pc-tui-launcher.py" /data/local/tmp/pc-tui-launcher.py >/dev/null
 adb_dev push "$TMP/80-process-compose.sh" /data/local/tmp/80-process-compose.sh >/dev/null
 
 # Stop any standalone daemons or legacy /data/adb/supervisor instance.
@@ -83,12 +82,11 @@ adb_root "mkdir -p $PC_DIR/logs
   chmod 755 $PC_DIR/process-compose.new
   mv $PC_DIR/process-compose.new $PC_DIR/process-compose
   cp /data/local/tmp/process-compose.yaml $PC_DIR/process-compose.yaml
-  cp /data/local/tmp/pc-tui-launcher.py $PC_DIR/pc-tui-launcher.py
   cp /data/local/tmp/80-process-compose.sh /data/adb/service.d/80-process-compose.sh
-  chmod 755 $PC_DIR/process-compose $PC_DIR/pc-tui-launcher.py /data/adb/service.d/80-process-compose.sh
+  chmod 755 $PC_DIR/process-compose /data/adb/service.d/80-process-compose.sh
   chmod 644 $PC_DIR/process-compose.yaml
   chown -R root:root $PC_DIR
-  rm -f /data/local/tmp/process-compose /data/local/tmp/process-compose.yaml /data/local/tmp/pc-tui-launcher.py /data/local/tmp/80-process-compose.sh
+  rm -f /data/local/tmp/process-compose /data/local/tmp/process-compose.yaml /data/local/tmp/80-process-compose.sh
   sh /data/adb/service.d/80-process-compose.sh"
 
 sleep 6

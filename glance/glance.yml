@@ -34,18 +34,12 @@ pages:
             groups:
               - title: Process & Jobs
                 links:
+                  - title: Process WebUI
+                    url: http://processes.home.arpa
+                    icon: mdi:view-dashboard-outline
                   - title: Jobs (Dagu)
                     url: http://jobs.home.arpa
                     icon: mdi:calendar-clock
-                  - title: Process Motog8
-                    url: http://process.home.arpa/tui
-                    icon: mdi:cog-play
-                  - title: Process Ryzen
-                    url: http://process.nas.home.arpa/tui
-                    icon: mdi:cog-play
-                  - title: Process Dragonboard
-                    url: http://process.dragonboard.home.arpa/tui
-                    icon: mdi:cog-play
               - title: Messaging & Media
                 links:
                   - title: waxum (WhatsApp API)
@@ -58,8 +52,11 @@ pages:
                     url: http://telegram.home.arpa/mcp
                     icon: si:telegram
                   - title: Smooth IPTV
-                    url: http://dragonboard.local:8080
+                    url: http://iptv.home.arpa/ui/
                     icon: mdi:television-play
+                  - title: Watch TV
+                    url: http://iptv.home.arpa/ui/watch
+                    icon: mdi:play-box-outline
               - title: Infrastructure & DNS
                 links:
                   - title: AdGuard Home
@@ -108,20 +105,15 @@ pages:
                 url: http://jobs.home.arpa
                 icon: mdi:calendar-clock
                 timeout: 5s
-              - title: Process Motog8
-                url: http://process.home.arpa/tui
-                check-url: http://127.0.0.1:9001/processes
-                icon: mdi:cog-play
+              - title: Process WebUI
+                url: http://processes.home.arpa
+                check-url: http://127.0.0.1:18081/healthz
+                icon: mdi:view-dashboard-outline
                 timeout: 5s
-              - title: Process Ryzen
-                url: http://process.nas.home.arpa/tui
-                check-url: http://ryzen.local:9001/processes
-                icon: mdi:cog-play
-                timeout: 5s
-              - title: Process Dragonboard
-                url: http://process.dragonboard.home.arpa/tui
-                check-url: http://dragonboard.local:9001/processes
-                icon: mdi:cog-play
+              - title: Smooth IPTV
+                url: http://iptv.home.arpa/ui/
+                check-url: http://dragonboard.local:8080/healthz
+                icon: mdi:television-play
                 timeout: 5s
               - title: waxum
                 url: http://waxum.home.arpa
@@ -167,6 +159,16 @@ pages:
             template: |
               {{ range .JSON.Array "data" }}
               <div class="color-base">{{ .String "name" }} · {{ if .Bool "is_running" }}<span class="color-positive">{{ .String "status" }}</span>{{ else }}<span class="color-negative">{{ .String "status" }}</span>{{ end }} · pid {{ .Int "pid" }} · {{ div (.Int "mem") 1048576 }} MB{{ with .Int "restarts" }} · {{ . }} restarts{{ end }} · {{ .String "system_time" }}</div>
+              {{ end }}
+
+          - type: custom-api
+            title: Smooth IPTV
+            cache: 30s
+            url: http://dragonboard.local:8080/api/v1/metrics
+            template: |
+              <div class="color-highlight"><a class="color-highlight" href="http://iptv.home.arpa/ui/" target="_blank" rel="noreferrer">{{ .JSON.Int "distinct_channels" }} channels</a> · <span class="color-positive">{{ .JSON.Int "streams_alive" }}</span>/{{ .JSON.Int "streams_total" }} alive · {{ .JSON.Int "epg_programmes" }} EPG · {{ .JSON.Int "active_viewers" }} watching (<a class="color-highlight" href="http://iptv.home.arpa/ui/watch" target="_blank" rel="noreferrer">Watch TV</a>)</div>
+              {{ range .JSON.Array "sources" }}
+              <div class="color-base">{{ .String "name" }} ({{ .String "kind" }}) · {{ if gt (.Int "streams_alive") 0 }}<span class="color-positive">{{ .Int "streams_alive" }}</span>{{ else }}<span class="color-negative">0</span>{{ end }}/{{ .Int "streams_total" }} alive</div>
               {{ end }}
 
   - name: Status

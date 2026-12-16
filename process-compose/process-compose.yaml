@@ -138,9 +138,19 @@ processes:
       restart: always
       backoff_seconds: 3
 
-  pc-tui-launcher:
-    command: /data/data/com.termux/files/usr/bin/python /data/adb/process-compose/pc-tui-launcher.py
-    working_dir: /data/adb/process-compose
+
+  process-compose-webui:
+    command: /data/adb/process-compose-webui/process-compose-webui --config /data/adb/process-compose-webui/config.yaml
+    working_dir: /data/adb/process-compose-webui
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 18081
+        path: /healthz
+      initial_delay_seconds: 1
+      period_seconds: 2
+      timeout_seconds: 2
+      failure_threshold: 15
     availability:
       restart: always
       backoff_seconds: 3
