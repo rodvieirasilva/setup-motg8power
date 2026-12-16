@@ -91,8 +91,8 @@ else
 			}
 		}')"
 
-	existing_id="$(curl -sf "$DAGU_API_URL/notification-channels" \
-		| jq -r --arg name "$WAXUM_CHANNEL_NAME" '.channels[]? | select(.name == $name) | .id' | head -n1)"
+	existing_id="$(curl -sf "$DAGU_API_URL/notification-channels" |
+		jq -r --arg name "$WAXUM_CHANNEL_NAME" '.channels[]? | select(.name == $name) | .id' | head -n1)"
 
 	if [[ -n "$existing_id" ]]; then
 		curl -sf -X PUT -H 'Content-Type: application/json' \
