@@ -72,7 +72,7 @@ adb_root "mkdir -p $PC_DIR/logs
       kill \"\$pid\" 2>/dev/null || true
     fi
   fi
-  for proc in AdGuardHome caddy tailscaled waxum phone-status glance dagu process-compose; do
+  for proc in AdGuardHome caddy tailscaled waxum phone-status glance dagu process-compose process-compose-webui; do
     pkill -x \"\$proc\" 2>/dev/null || true
   done
   pkill -f \"[t]elegram-mcp --transport http\" 2>/dev/null || true

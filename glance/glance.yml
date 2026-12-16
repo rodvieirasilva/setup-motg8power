@@ -107,7 +107,7 @@ pages:
                 timeout: 5s
               - title: Process WebUI
                 url: http://processes.home.arpa
-                check-url: http://127.0.0.1:18081/healthz
+                check-url: http://127.0.0.1:18081/readyz
                 icon: mdi:view-dashboard-outline
                 timeout: 5s
               - title: Smooth IPTV
