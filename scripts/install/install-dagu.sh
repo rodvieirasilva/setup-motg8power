@@ -32,6 +32,15 @@ adb_dev push "$REPO_ROOT/dagu/config.yaml" /data/local/tmp/dagu-config.yaml >/de
 adb_dev push "$REPO_ROOT/dagu/base.yaml" /data/local/tmp/dagu-base.yaml >/dev/null
 adb_dev push "$REPO_ROOT/dagu/run-dagu.sh" /data/local/tmp/run-dagu.sh >/dev/null
 
+# Replace the running binary safely: process-compose would restart it
+# immediately after a pkill (restart: always), so stop it there first.
+if pc_running; then
+	adb_root "$PC_BIN process stop dagu -p $PC_PORT" >/dev/null 2>&1 || true
+else
+	adb_root "pkill -x dagu" || true
+fi
+sleep 1
+
 adb_root "mkdir -p $DAGU_DIR/dags $DAGU_DIR/logs $DAGU_DIR/data $DAGU_DIR/ns/upper/tmp $DAGU_DIR/ns/work $DAGU_DIR/ns/root
   cp /data/local/tmp/dagu $DAGU_DIR/dagu
   cp /data/local/tmp/dagu-config.yaml $DAGU_DIR/config.yaml
@@ -50,6 +59,11 @@ for dag in "$REPO_ROOT"/dagu/dags/*.yaml; do
 done
 
 adb_root "chown -R root:root $DAGU_DIR"
+if pc_running; then
+	pc_restart dagu || true
+	sleep 3
+fi
+adb_root "$DAGU_DIR/dagu version" 2>/dev/null | head -1
 log "dagu $VERSION installed in $DAGU_DIR (managed by process-compose)"
 
 # --- Notification channel + global failure route (idempotent) ----------------
