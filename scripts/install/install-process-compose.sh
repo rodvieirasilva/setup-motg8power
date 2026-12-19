@@ -86,6 +86,14 @@ export PC_DISABLE_TUI=1
 export TMPDIR=/data/adb/process-compose/tmp
 mkdir -p "$TMPDIR"
 export USER=root
+# Termux lives on encrypted user data: its binaries only exist after Android
+# unlocks (no screen lock = automatic, but it still takes a few seconds).
+# Wait for it (bounded) so Termux-based services do not crash-loop.
+i=0
+while [ ! -x /data/data/com.termux/files/usr/bin/bash ] && [ "$i" -lt 120 ]; do
+	sleep 2
+	i=$((i + 2))
+done
 # Trim the log at boot - it grows unbounded otherwise (reached 600 MB).
 LOG=/data/adb/process-compose/logs/process-compose.log
 if [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt 10485760 ]; then

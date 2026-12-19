@@ -7,6 +7,12 @@
 
 version: "0.5"
 
+# Run process commands with Android's shell: it always exists at boot, while
+# bash lives in Termux's encrypted data (not available before unlock).
+shell:
+  shell_command: /system/bin/sh
+  shell_argument: -c
+
 log_location: /data/adb/process-compose/logs/process-compose.log
 log_level: info
 log_length: 1000
