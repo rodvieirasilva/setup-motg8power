@@ -12,7 +12,7 @@ router port. Free tier, no domain needed.
 | State | `/data/adb/tailscale/tailscaled.state` |
 | Socket | `/data/adb/tailscale/tailscaled.sock` |
 | Boot | `/data/adb/service.d/90-tailscale.sh` |
-| Setup | `mise run tailscale` (`scripts/setup/tailscale.sh`) |
+| Setup | `mise run tailscale` (`scripts/install/install-tailscale.sh`) |
 
 ## Android routing fix
 

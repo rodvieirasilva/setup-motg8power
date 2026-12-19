@@ -61,6 +61,55 @@ fi
 export XDG_CACHE_HOME="$BASE/state/cache"
 mkdir -p "$XDG_CACHE_HOME"
 
+# mbsync records a random X-TUID header on fetched Gmail messages, so copies
+# of the same email in All Mail and label folders differ by that header line.
+# Strip X-TUID: ONLY from the header block (before the first blank line) on
+# files newer than the marker so fclones can hardlink them without ever
+# touching message bodies.
+MARKER="$BASE/state/fclones-last-strip"
+if [ "$DRY_RUN" = 1 ]; then
+	log "dry run: skipping the X-TUID header strip (estimate may undercount Gmail copies)"
+else
+	[ -f "$MARKER" ] || touch -d '1970-01-01' "$MARKER"
+	log "stripping X-TUID header from files changed since $(date -d "@$(stat -c %Y "$MARKER")" '+%Y-%m-%d %H:%M' 2>/dev/null || echo the last pass)"
+	python - "$MAILDIR" "$MARKER" <<'PY'
+import os, sys
+
+maildir, marker = sys.argv[1], sys.argv[2]
+cutoff = os.path.getmtime(marker)
+for root, _, files in os.walk(maildir):
+    if os.path.basename(root) not in ("cur", "new"):
+        continue
+    for fn in files:
+        if fn.startswith("."):
+            continue
+        p = os.path.join(root, fn)
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        if st.st_mtime <= cutoff:
+            continue
+        with open(p, "rb") as f:
+            data = f.read()
+        if b"\nX-TUID:" not in data and not data.startswith(b"X-TUID:"):
+            continue
+        sep = b"\r\n\r\n" if b"\r\n\r\n" in data else b"\n\n"
+        if sep in data:
+            hdr, body = data.split(sep, 1)
+            has_body = True
+        else:
+            hdr, body = data, b""
+            has_body = False
+        lines = hdr.splitlines(keepends=True)
+        new_lines = [ln for ln in lines if not ln.startswith(b"X-TUID:")]
+        if len(new_lines) != len(lines):
+            with open(p, "wb") as f:
+                f.write(b"".join(new_lines) + (sep + body if has_body else b""))
+PY
+	touch "$MARKER"
+fi
+
 before="$(df -B1 /data 2>/dev/null | awk 'NR > 1 { print $3; exit }')"
 log "scanning ${#dirs[@]} mailboxes (threads=$THREADS dry-run=$DRY_RUN)"
 if [ "$DRY_RUN" = 1 ]; then

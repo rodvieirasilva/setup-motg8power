@@ -57,13 +57,13 @@ INSTALLED="$(agh_version)"
 LATEST="$(gh release view --repo AdguardTeam/AdGuardHome --json tagName -q .tagName 2>/dev/null || true)"
 if [[ -n "$LATEST" && "$INSTALLED" != "$LATEST" ]]; then
 	log "AdGuard Home $INSTALLED -> $LATEST, installing"
-	"$REPO_ROOT/scripts/setup/install-adguard.sh" || warn "AdGuard Home update failed"
+	"$REPO_ROOT/scripts/install/install-adguard.sh" || warn "AdGuard Home update failed"
 else
 	log "AdGuard Home up to date ($INSTALLED)"
 fi
 
 log "re-applying DNS configuration"
-"$REPO_ROOT/scripts/setup/configure-adguard.sh"
+"$REPO_ROOT/scripts/configure/configure-adguard.sh"
 
 log "checking Caddy"
 CADDY_DIR=/data/adb/caddy
@@ -71,16 +71,16 @@ CADDY_INSTALLED="$(adb_root "test -x $CADDY_DIR/caddy && HOME=$CADDY_DIR XDG_DAT
 CADDY_LATEST="$(gh release view --repo caddyserver/caddy --json tagName -q .tagName 2>/dev/null || true)"
 if [[ -n "$CADDY_LATEST" && "$CADDY_INSTALLED" != "$CADDY_LATEST" ]]; then
 	log "Caddy $CADDY_INSTALLED -> $CADDY_LATEST, installing"
-	"$REPO_ROOT/scripts/setup/install-caddy.sh" || warn "Caddy update failed"
+	"$REPO_ROOT/scripts/install/install-caddy.sh" || warn "Caddy update failed"
 else
 	log "Caddy up to date ($CADDY_INSTALLED), re-applying config"
-	"$REPO_ROOT/scripts/setup/install-caddy.sh" --config-only || warn "Caddy config failed"
+	"$REPO_ROOT/scripts/install/install-caddy.sh" --config-only || warn "Caddy config failed"
 fi
 
 log "checking waxum"
 if [[ -d "$REPO_ROOT/submodules/waxum" ]]; then
-	"$REPO_ROOT/scripts/setup/build-waxum.sh" || warn "waxum build failed"
-	"$REPO_ROOT/scripts/setup/install-waxum.sh" || warn "waxum deploy failed"
+	"$REPO_ROOT/scripts/build/build-waxum.sh" || warn "waxum build failed"
+	"$REPO_ROOT/scripts/install/install-waxum.sh" || warn "waxum deploy failed"
 else
 	log "waxum submodule not initialized - run: git submodule update --init"
 fi
@@ -88,20 +88,20 @@ fi
 # mbsync is built on the phone from submodules/isync + patches/isync-android.patch.
 # Rebuild only when the repo source differs from what was built there last time.
 log "checking mbsync (isync)"
-if "$REPO_ROOT/scripts/check/status-mailbackup.sh" --update-check; then
+if "$REPO_ROOT/scripts/check/check-mailbackup.sh" --update-check; then
 	log "mbsync up to date"
 else
-	"$REPO_ROOT/scripts/setup/install-mbsync.sh" || warn "mbsync update failed"
+	"$REPO_ROOT/scripts/install/install-mbsync.sh" || warn "mbsync update failed"
 fi
 
 log "checking Dagu"
-"$REPO_ROOT/scripts/setup/install-dagu.sh" || warn "Dagu deploy failed"
+"$REPO_ROOT/scripts/install/install-dagu.sh" || warn "Dagu deploy failed"
 
 log "checking battery-guard"
-"$REPO_ROOT/scripts/setup/install-battery-guard.sh" || warn "battery-guard deploy failed"
+"$REPO_ROOT/scripts/install/install-battery-guard.sh" || warn "battery-guard deploy failed"
 
 log "checking process-compose"
-"$REPO_ROOT/scripts/setup/install-process-compose.sh" || warn "process-compose deploy failed"
+"$REPO_ROOT/scripts/install/install-process-compose.sh" || warn "process-compose deploy failed"
 
 log "checks"
 adb_dev shell "getprop ro.product.model" | tr -d '\r'

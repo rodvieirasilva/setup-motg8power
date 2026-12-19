@@ -91,15 +91,18 @@ check "tmp/ is never touched" bash -c "! [ $(inode "$MD/a/INBOX/cur/1.msg") = $(
 check "dotfiles are never touched" bash -c "! [ $(inode "$MD/a/INBOX/cur/1.msg") = $(inode "$MD/a/INBOX/cur/.hidden") ]"
 check "empty files are skipped" test -f "$MD/a/INBOX/cur/empty.msg"
 
-# 5. message contents are never mutated (even if X-TUID is present)
-printf 'Subject: three\nX-TUID: abcdefgh\n\nbody\n' >"$MD/a/INBOX/cur/5.msg"
+# 5. X-TUID stripped from headers only (body untouched), marker written
+printf 'Subject: three\nX-TUID: abcdefgh\n\nX-TUID: keep-in-body\n' >"$MD/a/INBOX/cur/5.msg"
 run
-check "message headers are never mutated" grep -q '^X-TUID: abcdefgh$' "$MD/a/INBOX/cur/5.msg"
+check "X-TUID header is stripped" bash -c "! grep -q '^X-TUID: abcdefgh' '$MD/a/INBOX/cur/5.msg'"
+check "X-TUID in body is preserved" grep -q '^X-TUID: keep-in-body$' "$MD/a/INBOX/cur/5.msg"
+check "the marker is written" test -f "$BASE/state/fclones-last-strip"
 
-# 6. DRY_RUN reports but does not link
-printf 'Subject: four\n\nbody\n' >"$MD/a/INBOX/cur/6.msg"
-printf 'Subject: four\n\nbody\n' >"$MD/b/INBOX/cur/7.msg"
+# 6. DRY_RUN reports but does not link or strip
+printf 'Subject: four\nX-TUID: zzzz\n\nbody\n' >"$MD/a/INBOX/cur/6.msg"
+printf 'Subject: four\nX-TUID: zzzz\n\nbody\n' >"$MD/b/INBOX/cur/7.msg"
 run DRY_RUN=1
+check "dry run keeps X-TUID" grep -q '^X-TUID: zzzz$' "$MD/a/INBOX/cur/6.msg"
 check "dry run does not link" bash -c "! [ $(inode "$MD/a/INBOX/cur/6.msg") = $(inode "$MD/b/INBOX/cur/7.msg") ]"
 check "dry run writes the report" test -s "$BASE/state/fclones-groups.txt"
 

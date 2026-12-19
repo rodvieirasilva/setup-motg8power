@@ -28,7 +28,8 @@ fi
 : "${MOTOG8POWER_IP:?MOTOG8POWER_IP is not set - copy .env.example to .env}"
 : "${MOTOG8POWER_ADB_PORT:?MOTOG8POWER_ADB_PORT is not set - copy .env.example to .env}"
 
-ADB_SERIAL="${MOTOG8POWER_IP}:${MOTOG8POWER_ADB_PORT}"
+# ADB_SERIAL can be overridden to target a USB device (e.g. ADB_SERIAL=0064577125).
+ADB_SERIAL="${ADB_SERIAL:-${MOTOG8POWER_IP}:${MOTOG8POWER_ADB_PORT}}"
 
 # Termux paths on the phone
 TERMUX_HOME=/data/data/com.termux/files/home
@@ -82,6 +83,44 @@ connect() {
 # Run a shell command as root on the phone.
 adb_root() {
 	adb_dev shell "su -c '$*'"
+}
+
+# --- process-compose --------------------------------------------------------
+PC_BIN=/data/adb/process-compose/process-compose
+PC_PORT="${PC_PORT:-9001}"
+
+# True when the process-compose instance on the phone answers. When it does,
+# it alone supervises the long-running services - installers must not add a
+# second (Magisk boot script) copy.
+pc_running() { adb_root "$PC_BIN process list -p $PC_PORT" >/dev/null 2>&1; }
+
+# Restart one process through process-compose; fails when it is not running.
+pc_restart() { adb_root "$PC_BIN process restart $1 -p $PC_PORT" >/dev/null 2>&1; }
+
+# Install a Magisk boot script (read from stdin) as service.d/NAME [--start].
+# Reserve boot scripts for what process-compose cannot own: the supervisor
+# itself, the watchdog, and the recovery daemons (ssh/adb). Everything else is
+# a process-compose process.
+install_boot_script() {
+	local name="$1" start="${2:-}" tmp
+	tmp="$(mktemp)"
+	cat >"$tmp"
+	adb_dev push "$tmp" "/data/local/tmp/$name" >/dev/null
+	adb_root "cp /data/local/tmp/$name /data/adb/service.d/$name
+  chmod 755 /data/adb/service.d/$name
+  chown root:root /data/adb/service.d/$name
+  rm /data/local/tmp/$name"
+	rm -f "$tmp"
+	if [[ "$start" == --start ]]; then
+		adb_root "sh /data/adb/service.d/$name"
+	fi
+}
+
+# Remove boot scripts (legacy copies of services now owned by process-compose).
+remove_boot_scripts() {
+	local names="" n
+	for n in "$@"; do names="$names /data/adb/service.d/$n"; done
+	adb_root "rm -f$names"
 }
 
 # --- AdGuard Home (DNS) ----------------------------------------------------

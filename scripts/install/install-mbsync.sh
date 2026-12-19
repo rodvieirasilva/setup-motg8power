@@ -7,7 +7,7 @@
 #   - cyrus-sasl-xoauth2 -> $PREFIX/lib/sasl2/libxoauth2.so (submodules/cyrus-sasl-xoauth2)
 #   - isync             -> ~/.local/bin/mbsync (submodules/isync, the Android patch lives in the fork)
 #
-# Usage: scripts/setup/install-mbsync.sh
+# Usage: scripts/install/install-mbsync.sh
 
 set -euo pipefail
 # shellcheck source=scripts/lib.sh

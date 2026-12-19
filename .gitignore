@@ -25,3 +25,6 @@ __pycache__/
 
 # Mail backup credentials and archive (refresh tokens - never commit)
 mailbackup/
+
+# Generated per-client DNS policy (real device IPs/MACs - public repo)
+dns-client-filters.conf

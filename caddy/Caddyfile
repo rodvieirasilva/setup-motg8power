@@ -1,5 +1,5 @@
 # Caddy on the Moto G8 Power
-# Deployed to /data/adb/caddy/Caddyfile by scripts/setup/install-caddy.sh
+# Deployed to /data/adb/caddy/Caddyfile by scripts/install/install-caddy.sh
 #
 # dns.home.arpa   -> AdGuard Home web UI (127.0.0.1:3000) on both 80 and 443
 # caddy.home.arpa -> Caddy admin API (127.0.0.1:2019)
@@ -211,6 +211,44 @@ waxum.home.arpa {
 
 http://waxum.home.arpa {
 	reverse_proxy 127.0.0.1:3451
+}
+
+# Hermes agent dashboard
+hermes.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:9119 {
+		header_up Host 127.0.0.1:9119
+	}
+}
+
+http://hermes.home.arpa {
+	reverse_proxy 127.0.0.1:9119 {
+		header_up Host 127.0.0.1:9119
+	}
+}
+
+# PicoClaw launcher / config UI
+pico.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:18800 {
+		header_up Host 127.0.0.1:18800
+	}
+}
+
+http://pico.home.arpa {
+	reverse_proxy 127.0.0.1:18800 {
+		header_up Host 127.0.0.1:18800
+	}
+}
+
+# ai-memory (memory server for agents) - web UI, MCP and hooks share :49374
+memory.home.arpa, memory.local {
+	tls internal
+	reverse_proxy 127.0.0.1:49374
+}
+
+http://memory.home.arpa, http://memory.local {
+	reverse_proxy 127.0.0.1:49374
 }
 
 iptv.home.arpa, iptv.local, tv.home.arpa, tv.local, smooth-iptv.home.arpa, smooth-iptv.local, smooth.home.arpa, smooth.local {

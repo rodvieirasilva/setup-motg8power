@@ -2,7 +2,7 @@
 # Install the on-phone updater: ~/bin/update-all.sh plus `ua` / `updateall`
 # aliases in ~/.bashrc.
 #
-# Usage: ./scripts/setup/install-updater.sh
+# Usage: ./scripts/install/install-updater.sh
 
 source "$(dirname "$0")/../lib.sh"
 

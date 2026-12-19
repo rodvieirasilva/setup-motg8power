@@ -57,6 +57,17 @@ pages:
                   - title: Watch TV
                     url: http://iptv.home.arpa/ui/watch
                     icon: mdi:play-box-outline
+              - title: AI
+                links:
+                  - title: Hermes
+                    url: http://hermes.home.arpa
+                    icon: mdi:robot
+                  - title: Pico
+                    url: http://pico.home.arpa
+                    icon: mdi:robot-happy-outline
+                  - title: Memory
+                    url: http://memory.home.arpa/web
+                    icon: mdi:memory
               - title: Infrastructure & DNS
                 links:
                   - title: AdGuard Home
@@ -124,6 +135,20 @@ pages:
                 url: http://telegram.home.arpa/mcp
                 icon: si:telegram
                 alt-status-codes: [401]
+                timeout: 5s
+              - title: Hermes
+                url: http://hermes.home.arpa
+                icon: mdi:robot
+                timeout: 5s
+              - title: Pico
+                url: http://pico.home.arpa
+                icon: mdi:robot-happy-outline
+                alt-status-codes: [302]
+                timeout: 5s
+              - title: Memory
+                url: http://memory.home.arpa/web
+                check-url: http://memory.home.arpa/healthz
+                icon: mdi:memory
                 timeout: 5s
               - title: Router
                 url: http://router.home.arpa

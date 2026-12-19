@@ -55,7 +55,7 @@ All config is code:
 
 - `.env` (this repo): `WAXUM_PORT`
 - `~/.credentials`: `WAXUM_JWT_SECRET`, `WAXUM_SUPERADMIN_TOKEN`
-- `scripts/setup/install-waxum.sh` writes `/data/adb/waxum/.env` and the boot
+- `scripts/install/install-waxum.sh` writes `/data/adb/waxum/.env` and the boot
   script from those values - do not edit the phone config by hand
 
 Pair a WhatsApp account from the dashboard (QR / phone code) after opening

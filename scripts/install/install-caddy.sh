@@ -4,7 +4,7 @@
 # - downloads the latest linux-arm64 release
 # - installs it to /data/adb/caddy
 # - deploys caddy/Caddyfile from this repo
-# - validates the config and installs the Magisk boot script
+# - validates the config and restarts it (through process-compose when running)
 #
 # Requires: gh (host), root on the phone.
 
@@ -49,7 +49,12 @@ adb_root "mkdir -p $CADDY_DIR
   cp /data/local/tmp/Caddyfile $CADDY_DIR/Caddyfile
   rm /data/local/tmp/Caddyfile"
 
-cat >"$TMP/95-caddy.sh" <<EOF
+# process-compose owns Caddy while it is running; the Magisk boot script is
+# only for a phone without process-compose (nothing else would start it).
+if pc_running; then
+	remove_boot_scripts 95-caddy.sh
+else
+	install_boot_script 95-caddy.sh <<EOF
 #!/system/bin/sh
 # Start Caddy (installed by setup-motog8power)
 sleep 12
@@ -59,10 +64,7 @@ export XDG_CONFIG_HOME=$CADDY_DIR/config
 cd $CADDY_DIR
 nohup $CADDY_DIR/caddy run --config $CADDY_DIR/Caddyfile --adapter caddyfile >> $CADDY_DIR/caddy.log 2>&1 &
 EOF
-adb_dev push "$TMP/95-caddy.sh" /data/local/tmp/95-caddy.sh >/dev/null
-adb_root "cp /data/local/tmp/95-caddy.sh /data/adb/service.d/95-caddy.sh
-  chmod 755 /data/adb/service.d/95-caddy.sh
-  rm /data/local/tmp/95-caddy.sh"
+fi
 
 log "validating Caddyfile"
 adb_root "export HOME=$CADDY_DIR XDG_DATA_HOME=$CADDY_DIR/data XDG_CONFIG_HOME=$CADDY_DIR/config
@@ -70,11 +72,15 @@ adb_root "export HOME=$CADDY_DIR XDG_DATA_HOME=$CADDY_DIR/data XDG_CONFIG_HOME=$
 	die "Caddyfile is invalid"
 
 log "restarting Caddy"
-adb_root "pkill -x caddy" || true
-sleep 1
-adb_root "export HOME=$CADDY_DIR XDG_DATA_HOME=$CADDY_DIR/data XDG_CONFIG_HOME=$CADDY_DIR/config
+if pc_running; then
+	pc_restart caddy
+else
+	adb_root "pkill -x caddy" || true
+	sleep 1
+	adb_root "export HOME=$CADDY_DIR XDG_DATA_HOME=$CADDY_DIR/data XDG_CONFIG_HOME=$CADDY_DIR/config
   cd $CADDY_DIR
   nohup $CADDY_DIR/caddy run --config $CADDY_DIR/Caddyfile --adapter caddyfile >> $CADDY_DIR/caddy.log 2>&1 &"
+fi
 sleep 4
 
 adb_dev shell "pgrep -x caddy" >/dev/null || die "Caddy did not start - check $CADDY_DIR/caddy.log"

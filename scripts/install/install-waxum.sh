@@ -49,7 +49,12 @@ adb_root "mkdir -p $WAXUM_DIR
   rm -f /data/local/tmp/waxum /data/local/tmp/waxum.env /data/local/tmp/waxum-version"
 log "installed $WAXUM_DIR (binary + .env)"
 
-cat >"$TMP/91-waxum.sh" <<EOF
+# process-compose owns waxum while it is running; the Magisk boot script is
+# only for a phone without process-compose.
+if pc_running; then
+	remove_boot_scripts 91-waxum.sh
+else
+	install_boot_script 91-waxum.sh <<EOF
 #!/system/bin/sh
 # Start waxum (WhatsApp API gateway) - installed by setup-motog8power
 # A reboot leaves the instance lock behind with a pid from the previous boot
@@ -62,15 +67,15 @@ sleep 12
 cd $WAXUM_DIR
 nohup $WAXUM_DIR/waxum >> $WAXUM_DIR/waxum.log 2>&1 &
 EOF
-adb_dev push "$TMP/91-waxum.sh" /data/local/tmp/91-waxum.sh >/dev/null
-adb_root "cp /data/local/tmp/91-waxum.sh /data/adb/service.d/91-waxum.sh
-  chmod 755 /data/adb/service.d/91-waxum.sh
-  rm /data/local/tmp/91-waxum.sh"
-log "installed /data/adb/service.d/91-waxum.sh"
+fi
 
-adb_root "pkill -x waxum" || true
-sleep 1
-adb_root "cd $WAXUM_DIR; nohup $WAXUM_DIR/waxum >> $WAXUM_DIR/waxum.log 2>&1 &"
+if pc_running; then
+	pc_restart waxum || true
+else
+	adb_root "pkill -x waxum" || true
+	sleep 1
+	adb_root "cd $WAXUM_DIR; nohup $WAXUM_DIR/waxum >> $WAXUM_DIR/waxum.log 2>&1 &"
+fi
 sleep 5
 
 adb_root "ss -tln | grep \":$PORT \"" >/dev/null ||

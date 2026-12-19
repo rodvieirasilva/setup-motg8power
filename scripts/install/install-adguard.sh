@@ -29,8 +29,12 @@ adb_root "mkdir -p $AGH_DIR
   chmod 755 $AGH_DIR/AdGuardHome
   rm /data/local/tmp/AdGuardHome"
 
-# Boot script (runs as root from Magisk, before/after unlock does not matter).
-cat >"$TMP/96-adguardhome.sh" <<EOF
+# process-compose owns AdGuard while it is running; the Magisk boot script is
+# only for a phone without process-compose.
+if pc_running; then
+	remove_boot_scripts 96-adguardhome.sh
+else
+	install_boot_script 96-adguardhome.sh <<EOF
 #!/system/bin/sh
 # Start AdGuard Home (installed by setup-motog8power)
 sleep 10
@@ -38,13 +42,15 @@ cd $AGH_DIR
 export SSL_CERT_DIR=/system/etc/security/cacerts
 nohup $AGH_DIR/AdGuardHome -w $AGH_DIR -c $AGH_DIR/AdGuardHome.yaml --no-check-update >> $AGH_DIR/agh.log 2>&1 &
 EOF
-adb_dev push "$TMP/96-adguardhome.sh" /data/local/tmp/96-adguardhome.sh >/dev/null
-adb_root "cp /data/local/tmp/96-adguardhome.sh /data/adb/service.d/96-adguardhome.sh
-  chmod 755 /data/adb/service.d/96-adguardhome.sh
-  rm /data/local/tmp/96-adguardhome.sh"
+fi
 
 if adb_root "test -f $AGH_DIR/AdGuardHome.yaml"; then
-	agh_restart
+	if pc_running; then
+		pc_restart adguardhome || true
+		sleep 5
+	else
+		agh_restart
+	fi
 else
 	log "first run: starting the setup wizard"
 	adb_root "cd $AGH_DIR; export SSL_CERT_DIR=/system/etc/security/cacerts; nohup $AGH_DIR/AdGuardHome -w $AGH_DIR -c $AGH_DIR/AdGuardHome.yaml --no-check-update >> $AGH_DIR/agh.log 2>&1 &"

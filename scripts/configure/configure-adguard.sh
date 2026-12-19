@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Configure AdGuard Home as code: encrypted upstreams, DNSSEC and local
-# DNS rewrites - and optionally TLS for the web UI.
+# Configure AdGuard Home as code: encrypted upstreams, DNSSEC, local
+# DNS rewrites and per-client DNS policies - and optionally TLS for the
+# web UI.
 # Idempotent - safe to run any time. Talks to the API, no adb needed.
 #
 # Usage: ./scripts/configure-adguard.sh [--tls]
 #
-# Extend the REWRITES list below with your own names.
+# Extend the REWRITES list below with your own names, and
+# dns-client-filters.conf with per-client policies.
 
 source "$(dirname "$0")/../lib.sh"
 
@@ -36,6 +38,13 @@ REWRITE_ARGS=(
 )
 [[ -f "$REPO_ROOT/dhcp-reservations.local" ]] && REWRITE_ARGS+=(--reservations "$REPO_ROOT/dhcp-reservations.local")
 python3 "$REPO_ROOT/scripts/tools/dns_rewrites.py" "${REWRITE_ARGS[@]}"
+
+log "syncing client policies from $REPO_ROOT/dns-client-filters.conf"
+python3 "$REPO_ROOT/scripts/tools/client_filters.py" \
+	--file "$REPO_ROOT/dns-client-filters.conf" \
+	--url "$AGH_URL" \
+	--user "$DNS_UI_USER" \
+	--password "$DNS_UI_PASSWORD"
 
 if [[ "$ENABLE_TLS" -eq 1 ]]; then
 	log "enabling web UI TLS with a self-signed certificate"

@@ -89,3 +89,23 @@ agy mcp add --header "Authorization: Bearer $TELEGRAM_MCP_HTTP_TOKEN" \
 
 Both are add-or-replace by name - no duplicates, other MCP servers untouched.
 `~/dev/ai-utils/scripts/install-mcp-telegram.sh` runs both.
+
+## MCP roots (file-writing tools)
+
+Tools that save files (`download_media`, exports) are disabled when the MCP
+client does not answer `roots/list` - OpenCode does not. The server then
+prints: "download_media is disabled because the MCP client never answered
+the roots/list request".
+
+Fix (both vars, because fallback only applies when server roots exist):
+
+```sh
+TELEGRAM_ALLOWED_ROOTS=/data/adb/telegram-mcp/downloads
+TELEGRAM_SERVER_ROOTS_ONLY=1   # skip roots/list entirely
+```
+
+Set them in the telegram-mcp environment (`process-compose.yaml`) or in
+`/data/adb/telegram-mcp/.env`, then restart the process. Downloaded files
+land under the allowed root on the phone (fetch them with `scp`).
+`TELEGRAM_ALLOW_SERVER_ROOTS_FALLBACK=1` also works, but only for clients
+that answer with an empty list or an error - not for a timeout.

@@ -48,7 +48,10 @@ class MsgInfo:
     def dedupe_key(self):
         if self.msg_id:
             return ("mid", self.msg_id.strip().lower())
-        return ("meta", (self.date.strip(), self.sender.strip().lower(), self.subject.strip(), self.size))
+        return (
+            "meta",
+            (self.date.strip(), self.sender.strip().lower(), self.subject.strip(), self.size),
+        )
 
 
 def decode_hdr(val: str | None) -> str:
@@ -211,7 +214,13 @@ def classify(msgs: list[MsgInfo]):
     return confirmed_dupes, extra_xtuid_dupes, singleton_xtuids
 
 
-def delete_uids(conn: imaplib.IMAP4_SSL, uids: list[int], mode: str, trash_folder: str | None, batch_size: int = 200) -> int:
+def delete_uids(
+    conn: imaplib.IMAP4_SSL,
+    uids: list[int],
+    mode: str,
+    trash_folder: str | None,
+    batch_size: int = 200,
+) -> int:
     done = 0
     total = len(uids)
     for i in range(0, total, batch_size):
@@ -242,13 +251,44 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Audit/remove mbsync X-TUID duplicate emails.")
     ap.add_argument("--accounts-file", default="mailbackup/accounts.json")
     ap.add_argument("--xoauth", default="scripts/tools/xoauth.py")
-    ap.add_argument("--account", action="append", help="Specific account email(s). Default: all outlook/hotmail/live accounts.")
-    ap.add_argument("--folder", action="append", help="Specific folder(s) to scan. Default: all selectable folders.")
-    ap.add_argument("--samples", type=int, default=5, help="Sample duplicate pairs to print per folder (default: 5).")
-    ap.add_argument("--apply", action="store_true", help="Actually remove confirmed duplicates (default: dry-run).")
-    ap.add_argument("--mode", choices=("move", "expunge"), default="move", help="move to Deleted (default) or expunge.")
-    ap.add_argument("--limit", type=int, default=0, help="Max duplicates to delete per folder when --apply is set (0 = no limit).")
-    ap.add_argument("--include-extra-xtuid", action="store_true", help="Also remove extra X-TUID copies when no non-X-TUID original exists (still keeps 1).")
+    ap.add_argument(
+        "--account",
+        action="append",
+        help="Specific account email(s). Default: all outlook/hotmail/live accounts.",
+    )
+    ap.add_argument(
+        "--folder",
+        action="append",
+        help="Specific folder(s) to scan. Default: all selectable folders.",
+    )
+    ap.add_argument(
+        "--samples",
+        type=int,
+        default=5,
+        help="Sample duplicate pairs to print per folder (default: 5).",
+    )
+    ap.add_argument(
+        "--apply",
+        action="store_true",
+        help="Actually remove confirmed duplicates (default: dry-run).",
+    )
+    ap.add_argument(
+        "--mode",
+        choices=("move", "expunge"),
+        default="move",
+        help="move to Deleted (default) or expunge.",
+    )
+    ap.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="Max duplicates to delete per folder when --apply is set (0 = no limit).",
+    )
+    ap.add_argument(
+        "--include-extra-xtuid",
+        action="store_true",
+        help="Also remove extra X-TUID copies when no non-X-TUID original exists (still keeps 1).",
+    )
     args = ap.parse_args()
 
     with open(args.accounts_file) as f:
@@ -256,7 +296,11 @@ def main() -> int:
     if args.account:
         targets = args.account
     else:
-        targets = [u for u, cfg in accounts.items() if "office365" in cfg.get("host", "") or "outlook" in cfg.get("host", "")]
+        targets = [
+            u
+            for u, cfg in accounts.items()
+            if "office365" in cfg.get("host", "") or "outlook" in cfg.get("host", "")
+        ]
 
     for user in targets:
         cfg = accounts[user]
@@ -308,7 +352,10 @@ def main() -> int:
                         to_delete = to_delete[: args.limit]
                     if to_delete:
                         removed = delete_uids(conn, to_delete, args.mode, trash_folder)
-                        print(f"    -> APPLIED ({args.mode}): removed {removed} duplicate UIDs from [{folder}]", flush=True)
+                        print(
+                            f"    -> APPLIED ({args.mode}): removed {removed} duplicate UIDs from [{folder}]",
+                            flush=True,
+                        )
         finally:
             with contextlib.suppress(Exception):
                 conn.logout()

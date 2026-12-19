@@ -1,5 +1,5 @@
 # process-compose config for the Moto G8 Power
-# Deployed to /data/adb/process-compose/process-compose.yaml by scripts/setup/install-process-compose.sh
+# Deployed to /data/adb/process-compose/process-compose.yaml by scripts/install/install-process-compose.sh
 # Web UI / API: 127.0.0.1:9001 (proxied by Caddy at http://process.home.arpa / http://svcs.mg8.home.arpa)
 #
 # Recovery daemons (root sshd, Termux sshd, adb-tcp) stay in /data/adb/service.d/
@@ -49,6 +49,15 @@ processes:
       - HOME=/data/adb/caddy
       - XDG_DATA_HOME=/data/adb/caddy/data
       - XDG_CONFIG_HOME=/data/adb/caddy/config
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 2019
+        path: /config/
+      initial_delay_seconds: 1
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 15
     availability:
       restart: always
       backoff_seconds: 3
@@ -100,6 +109,15 @@ processes:
         condition: process_healthy
       waxum:
         condition: process_healthy
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 8089
+        path: /stats
+      initial_delay_seconds: 2
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 15
     availability:
       restart: always
       backoff_seconds: 3
@@ -107,6 +125,15 @@ processes:
   glance:
     command: /data/adb/glance/glance --config /data/adb/glance/glance.yml
     working_dir: /data/adb/glance
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 8085
+        path: /
+      initial_delay_seconds: 1
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 15
     availability:
       restart: always
       backoff_seconds: 3
@@ -117,6 +144,10 @@ processes:
     environment:
       - HOME=/data/adb/telegram-mcp
       - PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
+      # Clients that do not answer MCP roots/list (e.g. OpenCode) would
+      # otherwise disable file-writing tools such as download_media.
+      - TELEGRAM_ALLOWED_ROOTS=/data/adb/telegram-mcp/downloads
+      - TELEGRAM_SERVER_ROOTS_ONLY=1
     availability:
       restart: always
       backoff_seconds: 5
@@ -128,6 +159,15 @@ processes:
       - HOME=/data/adb/dagu
       - DAGU_COORDINATOR_ENABLED=false
       - PATH=/data/data/com.termux/files/home/.local/bin:/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 8088
+        path: /api/v1/health
+      initial_delay_seconds: 2
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 15
     availability:
       restart: always
       backoff_seconds: 5
@@ -137,6 +177,111 @@ processes:
     availability:
       restart: always
       backoff_seconds: 3
+
+  # Hermes Agent gateway, installed in Termux via the Nous APT repo
+  # (hermes-canary). Runs as root with its own HOME so it does not touch the
+  # Termux user's ~/.hermes. Configure with:
+  #   HOME=/data/adb/hermes HERMES_HOME=/data/adb/hermes/.hermes hermes setup
+  hermes:
+    disabled: true
+    command: >-
+      /system/bin/sh -c 'export PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin;
+      export HOME=/data/adb/hermes;
+      export HERMES_HOME=/data/adb/hermes/.hermes;
+      exec hermes gateway run'
+    working_dir: /data/adb/hermes
+    availability:
+      restart: always
+      backoff_seconds: 5
+
+  # Hermes web dashboard (hermes.home.arpa, agent.home.arpa, ai.home.arpa via
+  # Caddy). The web UI is built on the computer and pushed to
+  # /data/adb/hermes/web_dist - never built on the phone.
+  hermes-dashboard:
+    disabled: true
+    command: >-
+      /system/bin/sh -c 'export PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin;
+      export HOME=/data/adb/hermes;
+      export HERMES_HOME=/data/adb/hermes/.hermes;
+      export HERMES_WEB_DIST=/data/adb/hermes/web_dist;
+      exec hermes dashboard --skip-build --no-open --host 127.0.0.1 --port 9119'
+    working_dir: /data/adb/hermes
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 9119
+        path: /
+      initial_delay_seconds: 5
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 30
+    availability:
+      restart: always
+      backoff_seconds: 5
+
+  # PicoClaw (sipeed/picoclaw) - ultra-light Go agent, statically linked arm64
+  # binary in /data/adb/picoclaw. Health endpoints on 18790.
+  picoclaw:
+    command: >-
+      /system/bin/sh -c 'export HOME=/data/adb/picoclaw;
+      export SSL_CERT_DIR=/system/etc/security/cacerts;
+      exec /data/adb/picoclaw/picoclaw gateway --allow-empty'
+    working_dir: /data/adb/picoclaw
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 18790
+        path: /health
+      initial_delay_seconds: 1
+      period_seconds: 2
+      timeout_seconds: 2
+      failure_threshold: 15
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  # PicoClaw web launcher / config UI on :18800 (public bind from
+  # launcher-config.json: LAN + Tailscale CIDRs, loopback bypass).
+  picoclaw-launcher:
+    command: >-
+      /system/bin/sh -c 'export HOME=/data/adb/picoclaw;
+      export SSL_CERT_DIR=/system/etc/security/cacerts;
+      exec /data/adb/picoclaw/picoclaw-launcher -no-browser -port 18800'
+    working_dir: /data/adb/picoclaw
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 18800
+        path: /launcher-login
+      initial_delay_seconds: 2
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 15
+    availability:
+      restart: always
+      backoff_seconds: 3
+
+  # ai-memory - shared long-term memory server for the agents. MCP on /mcp,
+  # web UI on /web. SubQ is the LLM, the local candle MiniLM the embedder.
+  ai-memory:
+    command: >-
+      /system/bin/sh -c 'export HOME=/data/adb/ai-memory;
+      export AI_MEMORY_DATA_DIR=/data/adb/ai-memory/data;
+      export SSL_CERT_DIR=/system/etc/security/cacerts;
+      exec /data/adb/ai-memory/ai-memory serve --transport http --enable-web'
+    working_dir: /data/adb/ai-memory
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 49374
+        path: /healthz
+      initial_delay_seconds: 2
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 30
+    availability:
+      restart: always
+      backoff_seconds: 5
 
 
   process-compose-webui:

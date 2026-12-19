@@ -35,7 +35,12 @@ adb_root "mkdir -p $TS_DIR
   chmod 755 $TS_DIR/tailscale $TS_DIR/tailscaled
   rm /data/local/tmp/tailscale /data/local/tmp/tailscaled"
 
-cat >"$TMP/90-tailscale.sh" <<EOF
+# process-compose owns tailscaled while it is running; the Magisk boot script
+# is only for a phone without process-compose.
+if pc_running; then
+	remove_boot_scripts 90-tailscale.sh
+else
+	install_boot_script 90-tailscale.sh <<EOF
 #!/system/bin/sh
 # Start tailscaled (installed by setup-motog8power)
 sleep 8
@@ -45,20 +50,21 @@ $TS_DIR/tailscaled --tun=tailscale0 \\
   --socket=$TS_DIR/tailscaled.sock \\
   --port=41641 >> $TS_DIR/tailscaled.log 2>&1 &
 EOF
-adb_dev push "$TMP/90-tailscale.sh" /data/local/tmp/90-tailscale.sh >/dev/null
-adb_root "cp /data/local/tmp/90-tailscale.sh /data/adb/service.d/90-tailscale.sh
-  chmod 755 /data/adb/service.d/90-tailscale.sh
-  rm /data/local/tmp/90-tailscale.sh"
-log "installed $TS_DIR and /data/adb/service.d/90-tailscale.sh"
+fi
+log "installed $TS_DIR (supervised by process-compose)"
 
 # Android keeps the default route in a per-network table; unmarked sockets
 # (like tailscaled's) need an explicit rule to reach it. Idempotent.
 adb_root "ip rule show | grep -q 'pref 51' || ip rule add pref 51 from all lookup wlan0" ||
 	warn "could not add the routing rule"
 
-adb_root "pkill -x tailscaled" || true
-sleep 1
-adb_root "$TS_DIR/tailscaled --tun=tailscale0 --state=$TS_DIR/tailscaled.state --socket=$TS_DIR/tailscaled.sock --port=41641 >> $TS_DIR/tailscaled.log 2>&1 &"
+if pc_running; then
+	pc_restart tailscaled || true
+else
+	adb_root "pkill -x tailscaled" || true
+	sleep 1
+	adb_root "$TS_DIR/tailscaled --tun=tailscale0 --state=$TS_DIR/tailscaled.state --socket=$TS_DIR/tailscaled.sock --port=41641 >> $TS_DIR/tailscaled.log 2>&1 &"
+fi
 sleep 3
 
 if [[ -n "$AUTHKEY" ]]; then

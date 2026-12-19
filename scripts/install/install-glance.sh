@@ -3,7 +3,7 @@
 #
 # - installs the arm64 release binaries to /data/adb/glance
 # - deploys glance/glance.yml and glance/phone-status.toml
-# - installs a Magisk boot script
+# - restarts them (process-compose owns them when it is running)
 # - Caddy serves it as home.arpa (see caddy/Caddyfile, dns-rewrites.conf)
 #
 # Requires: built binaries (mise run glance-build), root on the phone.
@@ -61,7 +61,12 @@ else
 	log "no gh auth token - GitHub checks stay anonymous"
 fi
 
-cat >"$TMP/89-glance.sh" <<EOF
+# process-compose owns glance/phone-status while it is running; the Magisk
+# boot script is only for a phone without process-compose.
+if pc_running; then
+	remove_boot_scripts 89-glance.sh
+else
+	install_boot_script 89-glance.sh <<EOF
 #!/system/bin/sh
 # Start the Glance dashboard + phone-status (installed by setup-motog8power)
 sleep 10
@@ -79,16 +84,18 @@ export SSL_CERT_DIR PHONE_STATUS_WAXUM_TOKEN GITHUB_TOKEN TZ
 nohup $GLANCE_DIR/phone-status serve --config $GLANCE_DIR/phone-status.toml >> $GLANCE_DIR/stats.log 2>&1 &
 nohup $GLANCE_DIR/glance --config $GLANCE_DIR/glance.yml >> $GLANCE_DIR/glance.log 2>&1 &
 EOF
-adb_dev push "$TMP/89-glance.sh" /data/local/tmp/89-glance.sh >/dev/null
-adb_root "cp /data/local/tmp/89-glance.sh /data/adb/service.d/89-glance.sh
-  chmod 755 /data/adb/service.d/89-glance.sh
-  rm /data/local/tmp/89-glance.sh"
-log "installed /data/adb/service.d/89-glance.sh"
+	log "installed /data/adb/service.d/89-glance.sh"
+fi
 
-# Restart through the boot script so the running processes get the same
-# environment as after a reboot (CA store, waxum token).
-adb_root "pkill -x glance; pkill -x phone-status; sh /data/adb/service.d/89-glance.sh"
-sleep 13
+# Restart so the running processes get the new binaries. Under process-compose
+# the restart also restores the environment from the YAML (CA store, tokens).
+if pc_running; then
+	pc_restart phone-status || true
+	pc_restart glance || true
+else
+	adb_root "pkill -x glance; pkill -x phone-status; sh /data/adb/service.d/89-glance.sh"
+	sleep 13
+fi
 
 adb_root "ss -tln | grep -E \":($GLANCE_PORT|$STATS_PORT) \"" >/dev/null ||
 	die "glance/phone-status not listening - check $GLANCE_DIR/*.log"

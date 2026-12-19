@@ -25,7 +25,7 @@ run = "./scripts/setup/fix-adb-port.sh --persist"
 
 [tasks.termux]
 description = "Check Termux boot startup and sshd status"
-run = "./scripts/check/termux-status.sh"
+run = "./scripts/check/check-termux.sh"
 
 [tasks.ssh]
 description = "Enable SSH on the phone (key auth, starts at boot)"
@@ -33,11 +33,11 @@ run = "./scripts/setup/setup-ssh.sh"
 
 [tasks.updater-install]
 description = "Install the on-phone updater (ua / updateall aliases)"
-run = "./scripts/setup/install-updater.sh"
+run = "./scripts/install/install-updater.sh"
 
 [tasks.tailscale]
 description = "Install/update Tailscale on the phone and connect it"
-run = "./scripts/setup/tailscale.sh"
+run = "./scripts/install/install-tailscale.sh"
 
 [tasks.wait]
 description = "Wait for the phone after a reboot (network, adb, ssh, dns, web, mail)"
@@ -61,15 +61,15 @@ run = "./scripts/setup/custom-boot.sh --restore"
 
 [tasks.dns-install]
 description = "Install/update AdGuard Home on the phone"
-run = "./scripts/setup/install-adguard.sh"
+run = "./scripts/install/install-adguard.sh"
 
 [tasks.dns-config]
 description = "Configure DNS upstreams, DNSSEC and custom records"
-run = "./scripts/setup/configure-adguard.sh"
+run = "./scripts/configure/configure-adguard.sh"
 
 [tasks.dns-status]
 description = "Check AdGuard Home status on the phone"
-run = "./scripts/check/status-adguard.sh"
+run = "./scripts/check/check-adguard.sh"
 
 [tasks.dns-test]
 description = "Test the phone's DNS server (port 53 and DoH)"
@@ -77,7 +77,7 @@ run = "./scripts/test/test-dns.sh"
 
 [tasks.dhcp-config]
 description = "Sync AdGuard Home DHCP reservations from the local table"
-run = "./scripts/setup/configure-dhcp.sh"
+run = "./scripts/configure/configure-dhcp.sh"
 
 [tasks.find-names]
 description = "Discover device names and update dhcp-reservations.local"
@@ -89,11 +89,11 @@ run = "./scripts/test/test-router-dns.sh"
 
 [tasks.caddy-install]
 description = "Install/update Caddy on the phone"
-run = "./scripts/setup/install-caddy.sh"
+run = "./scripts/install/install-caddy.sh"
 
 [tasks.caddy-status]
 description = "Check Caddy on the phone"
-run = "./scripts/check/status-caddy.sh"
+run = "./scripts/check/check-caddy.sh"
 
 [tasks.caddy-test]
 description = "Test dns.home.arpa through Caddy (80 and 443)"
@@ -101,23 +101,31 @@ run = "./scripts/test/test-caddy.sh"
 
 [tasks.glance-build]
 description = "Download Glance (dashboard) and phone-status for the phone"
-run = "./scripts/setup/build-glance.sh"
+run = "./scripts/build/build-glance.sh"
 
 [tasks.glance-install]
 description = "Deploy the Glance dashboard to the phone"
-run = "./scripts/setup/install-glance.sh"
+run = "./scripts/install/install-glance.sh"
 
 [tasks.waxum-build]
 description = "Cross-build waxum (static arm64) from the submodule"
-run = "./scripts/setup/build-waxum.sh"
+run = "./scripts/build/build-waxum.sh"
 
 [tasks.waxum-install]
 description = "Deploy waxum to the phone and start it"
-run = "./scripts/setup/install-waxum.sh"
+run = "./scripts/install/install-waxum.sh"
+
+[tasks.ai-memory-build]
+description = "Cross-build ai-memory (memory server for agents) from the submodule"
+run = "./scripts/build/build-ai-memory.sh"
+
+[tasks.ai-memory-install]
+description = "Deploy ai-memory to the phone and start it under process-compose"
+run = "./scripts/install/install-ai-memory.sh"
 
 [tasks.mbsync-install]
 description = "Build and install mbsync (isync) with SASL/XOAUTH2 on the phone"
-run = "./scripts/setup/install-mbsync.sh"
+run = "./scripts/install/install-mbsync.sh"
 
 [tasks.mail-tokens]
 description = "Extract mail OAuth tokens from Thunderbird (container or local profile) into mailbackup/"
@@ -125,11 +133,11 @@ run = "./scripts/tools/extract-mail-tokens.sh"
 
 [tasks.mailbackup-install]
 description = "Deploy the mail backup to the phone and schedule it every 15 minutes"
-run = "./scripts/setup/install-mailbackup.sh"
+run = "./scripts/install/install-mailbackup.sh"
 
 [tasks.mailbackup-status]
 description = "Mail backup status on the phone (+ update check with --update-check)"
-run = "./scripts/check/status-mailbackup.sh"
+run = "./scripts/check/check-mailbackup.sh"
 
 [tasks.test-mail]
 description = "Test the mail backup sync logic with stub binaries (5s timeout)"
@@ -153,15 +161,27 @@ run = "./scripts/check/check-nas-mail.sh"
 
 [tasks.battery-guard-install]
 description = "Install the 55%-70% battery charge-limit daemon on the phone"
-run = "./scripts/setup/install-battery-guard.sh"
+run = "./scripts/install/install-battery-guard.sh"
 
 [tasks.dagu-install]
 description = "Install Dagu job scheduler and DAGs on the phone"
-run = "./scripts/setup/install-dagu.sh"
+run = "./scripts/install/install-dagu.sh"
 
 [tasks.process-compose-install]
 description = "Install process-compose process manager on the phone"
-run = "./scripts/setup/install-process-compose.sh"
+run = "./scripts/install/install-process-compose.sh"
+
+[tasks.health]
+description = "Check every homelab service, AdGuard DNS, process-compose and the health guard"
+run = "./scripts/check/check-health.sh"
+
+[tasks.health-fix]
+description = "Same health check, restarting process-compose or a dead critical service"
+run = "./scripts/check/check-health.sh --fix"
+
+[tasks.health-guard-install]
+description = "Install the on-phone watchdog (restarts AdGuard/process-compose, sends WhatsApp alerts)"
+run = "./scripts/install/install-health-guard.sh"
 
 [tasks.up]
 description = "Update everything: repo, DNS binary/config, then run checks"

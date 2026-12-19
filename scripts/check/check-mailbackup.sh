@@ -9,7 +9,7 @@
 #
 # With --update-check it only reports and exits 1 when a rebuild is needed.
 #
-# Usage: scripts/check/status-mailbackup.sh [--update-check]
+# Usage: scripts/check/check-mailbackup.sh [--update-check]
 
 set -euo pipefail
 # shellcheck source=scripts/lib.sh

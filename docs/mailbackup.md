@@ -135,7 +135,7 @@ the process on Android) lives in the isync fork:
 ## Updates
 
 `mise run up` checks mbsync on the phone against the repo submodule and
-rebuilds only when they differ (see `scripts/check/status-mailbackup.sh
+rebuilds only when they differ (see `scripts/check/check-mailbackup.sh
 --update-check`). The submodule points at the fork
 `rodvieirasilva/isync` (branch `android`, upstream plus the Android fix);
 `cyrus-sasl-xoauth2` is unmodified upstream.

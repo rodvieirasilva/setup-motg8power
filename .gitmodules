@@ -8,3 +8,6 @@
 [submodule "submodules/cyrus-sasl-xoauth2"]
 	path = submodules/cyrus-sasl-xoauth2
 	url = https://github.com/moriyoshi/cyrus-sasl-xoauth2.git
+[submodule "submodules/ai-memory"]
+	path = submodules/ai-memory
+	url = https://github.com/akitaonrails/ai-memory

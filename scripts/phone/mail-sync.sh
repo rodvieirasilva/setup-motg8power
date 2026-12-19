@@ -9,7 +9,7 @@
 # script runs as root - Termux cron starts it through su.
 #
 # Files (all under /data/adb/mailbackup, deployed by
-# scripts/setup/install-mailbackup.sh):
+# scripts/install/install-mailbackup.sh):
 #   accounts.json          OAuth accounts (refresh tokens) - never committed
 #   .mbsyncrc              generated from the accounts
 #   Maildir/<account>/     the archive

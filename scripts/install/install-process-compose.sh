@@ -32,27 +32,9 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-cat >"$TMP/80-process-compose.sh" <<'EOF'
-#!/system/bin/sh
-# Start process-compose on boot (installed by setup-motog8power)
-if [ -r /data/adb/process-compose/process-compose.pid ]; then
-	pid="$(cat /data/adb/process-compose/process-compose.pid 2>/dev/null)"
-	if [ -n "$pid" ] && grep -aq process-compose "/proc/$pid/cmdline" 2>/dev/null; then
-		kill "$pid" 2>/dev/null || true
-		sleep 2
-	fi
-fi
-export HOME=/data/adb/process-compose
-export PATH=/data/data/com.termux/files/home/.local/bin:/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
-export PC_DISABLE_TUI=1
-nohup /data/adb/process-compose/process-compose up -f /data/adb/process-compose/process-compose.yaml -p 9001 -t=false >/data/adb/process-compose/logs/stdout.log 2>&1 </dev/null &
-echo "$!" >/data/adb/process-compose/process-compose.pid
-EOF
-
 log "installing process-compose $VERSION to $PC_DIR"
 adb_dev push "$BUILD_DIR/process-compose" /data/local/tmp/process-compose >/dev/null
 adb_dev push "$REPO_ROOT/process-compose/process-compose.yaml" /data/local/tmp/process-compose.yaml >/dev/null
-adb_dev push "$TMP/80-process-compose.sh" /data/local/tmp/80-process-compose.sh >/dev/null
 
 # Stop any standalone daemons or legacy /data/adb/supervisor instance.
 # Note: adb_root wraps the command in single quotes, so avoid single quotes inside.
@@ -82,12 +64,36 @@ adb_root "mkdir -p $PC_DIR/logs
   chmod 755 $PC_DIR/process-compose.new
   mv $PC_DIR/process-compose.new $PC_DIR/process-compose
   cp /data/local/tmp/process-compose.yaml $PC_DIR/process-compose.yaml
-  cp /data/local/tmp/80-process-compose.sh /data/adb/service.d/80-process-compose.sh
-  chmod 755 $PC_DIR/process-compose /data/adb/service.d/80-process-compose.sh
   chmod 644 $PC_DIR/process-compose.yaml
   chown -R root:root $PC_DIR
-  rm -f /data/local/tmp/process-compose /data/local/tmp/process-compose.yaml /data/local/tmp/80-process-compose.sh
-  sh /data/adb/service.d/80-process-compose.sh"
+  rm -f /data/local/tmp/process-compose /data/local/tmp/process-compose.yaml"
+
+install_boot_script 80-process-compose.sh --start <<'EOF'
+#!/system/bin/sh
+# Start process-compose on boot (installed by setup-motog8power)
+if [ -r /data/adb/process-compose/process-compose.pid ]; then
+	pid="$(cat /data/adb/process-compose/process-compose.pid 2>/dev/null)"
+	if [ -n "$pid" ] && grep -aq process-compose "/proc/$pid/cmdline" 2>/dev/null; then
+		kill "$pid" 2>/dev/null || true
+		sleep 2
+	fi
+fi
+export HOME=/data/adb/process-compose
+export PATH=/data/data/com.termux/files/home/.local/bin:/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin
+export PC_DISABLE_TUI=1
+# Android's / is read-only: process-compose keeps its unix socket in $TMPDIR,
+# so point it at a writable directory (otherwise "mkdir /tmp: read-only file system").
+export TMPDIR=/data/adb/process-compose/tmp
+mkdir -p "$TMPDIR"
+export USER=root
+# Trim the log at boot - it grows unbounded otherwise (reached 600 MB).
+LOG=/data/adb/process-compose/logs/process-compose.log
+if [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt 10485760 ]; then
+	tail -c 1048576 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+nohup /data/adb/process-compose/process-compose up -f /data/adb/process-compose/process-compose.yaml -p 9001 -t=false >/data/adb/process-compose/logs/stdout.log 2>&1 </dev/null &
+echo "$!" >/data/adb/process-compose/process-compose.pid
+EOF
 
 sleep 6
 adb_root "$PC_DIR/process-compose process list -p 9001"

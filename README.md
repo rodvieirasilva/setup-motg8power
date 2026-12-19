@@ -99,6 +99,9 @@ AdGuard Home runs on the phone as root from `/data/adb/adguardhome`:
 - Custom records: `dns-rewrites.conf` - `domain<TAB>answer`, `${VAR}` expanded
   from `.env`, wildcards supported (`*.local`), exact names win. AdGuard Home
   has no authoritative zones (no SOA/NS) - this file replaces them.
+- Per-client policies: `dns-client-filters.conf` - `client <name> <id...>`
+  and `rule <client> <rule>`; rules are scoped with `$client=` (e.g. the TV
+  gets LAN-only DNS). Hand-written custom rules are preserved.
 - Every device in the DHCP reservation table also gets `<name>.local` and
   `<name>.home.arpa` records; `vivo`/`router` point to the gateway
 - Starts at boot from `/data/adb/service.d/96-adguardhome.sh`
@@ -106,16 +109,17 @@ AdGuard Home runs on the phone as root from `/data/adb/adguardhome`:
 
 All configuration lives in code here - no UI changes needed:
 
-| Script                                               | Purpose                                                     |
-| ---------------------------------------------------- | ----------------------------------------------------------- |
-| `scripts/install-adguard.sh`                         | install/update the binary, first-run setup, boot script     |
-| `scripts/configure-adguard.sh`                       | upstreams, DNSSEC, optional `--tls` for the UI              |
-| `scripts/dns_rewrites.py`                            | sync `dns-rewrites.conf` (custom records) into AdGuard Home |
-| `scripts/configure-dhcp.sh` + `scripts/dhcp_sync.py` | AdGuard Home DHCP synced from `dhcp-reservations.local`     |
-| `scripts/find-names.sh` + `scripts/find_names.py`    | discover device names and update the reservation table      |
-| `scripts/test-dns.sh`                                | resolve checks against the phone                            |
-| `scripts/test-router-dns.sh`                         | check which DNS the router hands out via DHCP               |
-| `scripts/status-adguard.sh`                          | process/ports/version/rewrites                              |
+| Script                                               | Purpose                                                        |
+| ---------------------------------------------------- | -------------------------------------------------------------- |
+| `scripts/install-adguard.sh`                         | install/update the binary, first-run setup, boot script        |
+| `scripts/configure-adguard.sh`                       | upstreams, DNSSEC, rewrites, client policies, optional `--tls` |
+| `scripts/dns_rewrites.py`                            | sync `dns-rewrites.conf` (custom records) into AdGuard Home    |
+| `scripts/client_filters.py`                          | sync `dns-client-filters.conf` (clients + per-client rules)    |
+| `scripts/configure-dhcp.sh` + `scripts/dhcp_sync.py` | AdGuard Home DHCP synced from `dhcp-reservations.local`        |
+| `scripts/find-names.sh` + `scripts/find_names.py`    | discover device names and update the reservation table         |
+| `scripts/test-dns.sh`                                | resolve checks against the phone                               |
+| `scripts/test-router-dns.sh`                         | check which DNS the router hands out via DHCP                  |
+| `scripts/check-adguard.sh`                           | process/ports/version/rewrites                                 |
 
 ### DHCP
 
@@ -134,7 +138,7 @@ AdGuard Home DHCP
 
 The file supports comments (`#`), empty lines and space or tab separators.
 Edit it by hand or let `find-names` update it, then run `dhcp-config`.
-Enable the DHCP server with `./scripts/setup/configure-dhcp.sh --enable` after
+Enable the DHCP server with `./scripts/configure/configure-dhcp.sh --enable` after
 disabling the router's DHCP.
 
 ## Web frontend (Caddy)
@@ -143,7 +147,7 @@ Caddy runs on the phone on ports **80** and **443**:
 
 - `dns.home.arpa` -> AdGuard Home UI (`127.0.0.1:3000`), on both http and https
 - Config as code: `caddy/Caddyfile`, deployed by `mise run caddy-install`
-  (also validates the file and reinstalls the boot script)
+  (also validates the file and restarts Caddy through process-compose)
 - HTTPS uses Caddy's internal CA - install
   `/data/adb/caddy/data/caddy/pki/authorities/local/root.crt` on clients that
   should trust it (otherwise the browser warns)
@@ -159,6 +163,24 @@ without human interaction. Trade-off: anyone with physical access to the phone
 can read its data - acceptable for a home lab server, not for a phone carried
 around.
 
+### Boot sequence (Magisk `service.d`)
+
+Everything long-running is supervised by **process-compose** (YAML in
+`process-compose/`, installed by `mise run process-compose-install`). Only what
+must survive process-compose itself lives in Magisk's `service.d`:
+
+| Script                  | Role                                                               |
+| ----------------------- | ------------------------------------------------------------------ |
+| `80-process-compose.sh` | the supervisor - starts every service in the YAML                  |
+| `96-health-guard.sh`    | watchdog - restarts AdGuard/process-compose, sends WhatsApp alerts |
+| `97-root-sshd.sh`       | recovery SSH (root sshd from `/data/adb`, before unlock)           |
+| `98-sshd.sh`            | recovery SSH (Termux sshd, after unlock)                           |
+| `99-adb-tcp.sh`         | adb over TCP 5555 (recovery when the OS UI is unusable)            |
+
+Installers must not add a boot script for a service process-compose owns:
+`install_boot_script` in `scripts/lib.sh` is reserved for the rows above, and
+the service installers remove legacy copies when process-compose is running.
+
 ### Boot visuals
 
 The boot logo, the unlocked-bootloader warning, the boot animation and the
@@ -168,45 +190,52 @@ it, `boot-restore` undoes it, `boot-status` shows what is applied.
 
 ## mise tasks
 
-| Task                        | What it does                                        |
-| --------------------------- | --------------------------------------------------- |
-| `mise run connect`          | Connect over adb, print model/Android version       |
-| `mise run info`             | Collect device details into `docs/device-info.md`   |
-| `mise run adb-port`         | Pin adb to port 5555 for this boot                  |
-| `mise run adb-port-persist` | Pin adb to port 5555 on every boot                  |
-| `mise run boot-install`     | Theme the boot visuals (logo, animation, strings)   |
-| `mise run boot-status`      | Show which boot visual customizations are applied   |
-| `mise run boot-restore`     | Restore the stock boot visuals                      |
-| `mise run termux`           | Check Termux boot startup and sshd status           |
-| `mise run ssh`              | Enable SSH (keys, password, starts at boot)         |
-| `mise run dns-install`      | Install/update AdGuard Home                         |
-| `mise run dns-config`       | Apply DNS upstreams, DNSSEC and rewrites            |
-| `mise run dns-status`       | Check AdGuard Home on the phone                     |
-| `mise run dns-test`         | Test DNS resolution through the phone               |
-| `mise run dhcp-config`      | Sync AdGuard Home DHCP reservations                 |
-| `mise run find-names`       | Discover names for reserved devices                 |
-| `mise run caddy-install`    | Install/update Caddy and deploy the Caddyfile       |
-| `mise run caddy-status`     | Check Caddy on the phone                            |
-| `mise run caddy-test`       | Test `dns.home.arpa` on 80 and 443                  |
-| `mise run waxum-build`      | Cross-build waxum (static arm64) from the submodule |
-| `mise run waxum-install`    | Deploy waxum to the phone and start it              |
-| `mise run router-test`      | Check the DNS the router hands out                  |
-| `mise run up` (alias `u`)   | Update everything and run checks                    |
-| `mise run fmt`              | Format shell, python, markdown and yaml             |
-| `mise run lint`             | Lint shell, python, markdown and yaml               |
-| `mise run dupes`            | Find duplicated code (jscpd)                        |
-| `mise run qa`               | Lint everything and check for duplication           |
-| `mise run gitleaks`         | Scan the repo for secrets                           |
+| Task                            | What it does                                        |
+| ------------------------------- | --------------------------------------------------- |
+| `mise run connect`              | Connect over adb, print model/Android version       |
+| `mise run info`                 | Collect device details into `docs/device-info.md`   |
+| `mise run adb-port`             | Pin adb to port 5555 for this boot                  |
+| `mise run adb-port-persist`     | Pin adb to port 5555 on every boot                  |
+| `mise run boot-install`         | Theme the boot visuals (logo, animation, strings)   |
+| `mise run boot-status`          | Show which boot visual customizations are applied   |
+| `mise run boot-restore`         | Restore the stock boot visuals                      |
+| `mise run termux`               | Check Termux boot startup and sshd status           |
+| `mise run ssh`                  | Enable SSH (keys, password, starts at boot)         |
+| `mise run dns-install`          | Install/update AdGuard Home                         |
+| `mise run dns-config`           | Apply DNS upstreams, DNSSEC and rewrites            |
+| `mise run dns-status`           | Check AdGuard Home on the phone                     |
+| `mise run dns-test`             | Test DNS resolution through the phone               |
+| `mise run dhcp-config`          | Sync AdGuard Home DHCP reservations                 |
+| `mise run find-names`           | Discover names for reserved devices                 |
+| `mise run caddy-install`        | Install/update Caddy and deploy the Caddyfile       |
+| `mise run caddy-status`         | Check Caddy on the phone                            |
+| `mise run caddy-test`           | Test `dns.home.arpa` on 80 and 443                  |
+| `mise run health`               | Check services, AdGuard DNS, process-compose, guard |
+| `mise run health-fix`           | Same check, restarting whatever is down             |
+| `mise run health-guard-install` | Install the on-phone watchdog (WhatsApp alerts)     |
+| `mise run waxum-build`          | Cross-build waxum (static arm64) from the submodule |
+| `mise run waxum-install`        | Deploy waxum to the phone and start it              |
+| `mise run router-test`          | Check the DNS the router hands out                  |
+| `mise run up` (alias `u`)       | Update everything and run checks                    |
+| `mise run fmt`                  | Format shell, python, markdown and yaml             |
+| `mise run lint`                 | Lint shell, python, markdown and yaml               |
+| `mise run dupes`                | Find duplicated code (jscpd)                        |
+| `mise run qa`                   | Lint everything and check for duplication           |
+| `mise run gitleaks`             | Scan the repo for secrets                           |
 
 ## Repo layout
 
 ```text
 scripts/
-├── lib.sh        shared bash helpers (.env, adb, AdGuard API)
-├── setup/        install & configure steps (idempotent)
-├── check/        read-only status and info
-├── test/         assertions - exit non-zero on failure
+├── lib.sh        shared bash helpers (.env, adb, AdGuard API, process-compose)
+├── setup/        one-time device bring-up (ssh, adb port, boot visuals, debloat)
+├── install/      deploy/update one service on the phone (install-*)
+├── build/        cross-build binaries for the phone (build-*)
+├── configure/    tune a deployed service (configure-*)
+├── check/        read-only status and info (check-*, collect-*, connect)
+├── test/         assertions - exit non-zero on failure (test-*)
 ├── ops/          daily operations (up, wait, find-names)
+├── phone/        daemons and helpers that run ON the phone
 └── tools/        python helpers used by the bash scripts
 caddy/Caddyfile     web frontend config (dns.home.arpa -> AdGuard UI)
 dns-rewrites.conf   custom DNS records (domain -> answer)
@@ -219,3 +248,9 @@ ruff.toml           python lint/format rules
 .gitleaks.toml      secret scanning config
 .github/workflows/  CI (qa, gitleaks)
 ```
+
+Naming rule: `scripts/<area>/<verb>-<object>.sh`. The area is the lifecycle
+stage (`setup`, `install`, `build`, `configure`, `check`, `test`, `ops`), the
+file starts with the verb (`install-`, `configure-`, `build-`, `check-`,
+`test-`). Daemons in `phone/` are named after the service they run (`waxum`,
+`mail-sync`, `health-guard`).
