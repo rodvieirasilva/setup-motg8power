@@ -3,6 +3,8 @@ artifacts/**/*.so binary
 artifacts/**/mbsync binary
 artifacts/**/*.whl binary
 artifacts/**/fclones binary
+artifacts/**/ai-memory binary
+artifacts/**/waxum binary
 
 # Keep diffs readable for the rest
 * text=auto
